@@ -1,0 +1,36 @@
+// SVG-Grafik: Menüsymbole, erzeugte Reliktbilder, Maschinen
+import { RARITIES } from '../data/relics.js';
+const I = {
+  home: '<circle cx="12" cy="12" r="3.5"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(35 12 12)"/>', prod: '<path d="M3 21V10l6 4v-4l6 4V5h6v16z"/>', dept: '<path d="M3 5h5v5H3zM16 5h5v5h-5zM3 13h5v6H3zM9.5 13h5v6h-5zM16 13h5v6h-5z"/>',
+  up: '<path d="M12 3l7 8h-4v5H9v-5H5zM9 19.500h6"/>', mach: '<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.600l2.8 2.800M15.6 15.600l2.8 2.800M5.6 18.400l2.8-2.800M15.6 8.400l2.8-2.8"/>', auto: '<rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 4v4M9 13v1M15 13v1M2 12v4M22 12v4"/>',
+  rs: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.400a1.5 1.5 0 0 0 1.3-2L14 9V3M7.5 15h9"/>', relic: '<path d="M6 4h12l4 6-10 11L2 10zM2 10h20M9 10l3 11 3-11-3-6z"/>', goal: '<path d="M5 21V4h13l-3 4 3 4H5"/>', rb: '<path d="M20 12a8 8 0 1 1-2.5-5.800M20 3v5h-5"/>',
+  pr: '<path d="M12 3l2.6 5.8 6.4.700-4.8 4.3 1.4 6.200L12 16.8 6.4 20l1.4-6.200L3 9.500l6.4-.700z"/>', asc: '<path d="M12 21V8M6 13l6-6 6 6M4 3h16"/>', uni: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/>', stat: '<path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/>', set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', more: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+};
+export const icon = n => `<svg viewBox="0 0 24 24" class="ico" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${I[n]}</svg>`;
+
+const poly = (n, r, o = 0, k = 1) => Array.from({ length: n * (k === 1 ? 1 : 2) }, (_, i) => { const m = k === 1 ? n : n * 2, a = i / m * Math.PI * 2 - Math.PI / 2 + o, q = k !== 1 && i % 2 ? r * k : r; return `${(32 + Math.cos(a) * q).toFixed(1)},${(32 + Math.sin(a) * q).toFixed(1)}`; }).join(' ');
+const FORMS = [ // a hell, b mittel, c dunkel, s = Zufallswert
+  (a, b, c, s) => `<polygon points="${poly(5 + s % 4, 19)}" fill="${c}"/><polygon points="${poly(5 + s % 4, 19)}" fill="none" stroke="${a}" stroke-width="2"/><polygon points="${poly(5 + s % 4, 10, .3)}" fill="${b}"/><path d="M32 13L26 30l6 21" stroke="${a}" fill="none" opacity=".6"/>`,
+  (a, b, c, s) => `<circle cx="32" cy="34" r="14" fill="none" stroke="${b}" stroke-width="${4 + s % 4}"/><circle cx="32" cy="34" r="14" fill="none" stroke="${a}" stroke-width="1"/><polygon points="32,8 39,16 32,25 25,16" fill="${a}"/><polygon points="32,8 39,16 32,16" fill="${c}"/>`,
+  (a, b, c, s) => `<circle cx="32" cy="32" r="17" fill="${c}"/><ellipse cx="32" cy="32" rx="${8 + s % 8}" ry="17" fill="${b}"/><circle cx="26" cy="25" r="5" fill="${a}" opacity=".8"/><path d="M18 52h28" stroke="${a}" stroke-width="3" stroke-linecap="round"/>`,
+  (a, b, c, s) => `<polygon points="${poly(4 + s % 5, 22, 0, .42)}" fill="${b}"/><polygon points="${poly(4 + s % 5, 12, 0, .45)}" fill="${a}"/><circle cx="32" cy="32" r="4" fill="${c}"/>`,
+  (a, b, c, s) => `<path d="M24 12h16l-3 9c9 4 12 11 9 21q-3 9-14 9t-14-9c-3-10 0-17 9-21z" fill="${c}" stroke="${a}" stroke-width="1.6"/><path d="M19 ${34 + s % 6}q13 6 26 0q3 15-13 15t-13-15" fill="${b}"/><circle cx="29" cy="42" r="2.5" fill="${a}"/>`,
+  (a, b, c) => `<path d="M32 10l18 10v22L32 54 14 42V20z" fill="${c}"/><path d="M32 10l18 10-18 11-18-11z" fill="${a}"/><path d="M32 31v23L14 42V20z" fill="${b}"/><path d="M32 31v23M14 20l18 11 18-11" stroke="#0004" fill="none"/>`,
+  (a, b, c, s) => `<path d="M8 32q24-26 48 0q-24 26-48 0z" fill="${c}" stroke="${a}" stroke-width="2"/><circle cx="32" cy="32" r="10" fill="${b}"/><ellipse cx="32" cy="32" rx="${2 + s % 4}" ry="8" fill="#050808"/><circle cx="35" cy="28" r="2" fill="#fff"/>`,
+  (a, b, c, s) => `<path d="M46 10C24 14 16 30 18 50c14-4 30-14 28-40z" fill="${b}"/><path d="M44 13C32 24 24 36 14 56" stroke="${a}" stroke-width="2" fill="none"/><path d="M36 21l8 4M30 29l11 6M25 38l10 4" stroke="${c}" stroke-width="${1 + s % 3}"/>`,
+  (a, b, c, s) => `<circle cx="32" cy="20" r="10" fill="none" stroke="${b}" stroke-width="5"/><path d="M32 30v24M32 ${42 + s % 3}h9M32 50h7" stroke="${b}" stroke-width="5"/><circle cx="32" cy="20" r="3.5" fill="${a}"/><path d="M29 31v22" stroke="${c}" stroke-width="1.5"/>`,
+  (a, b, c, s) => `<path d="M12 46L16 20l9 11 7-17 7 17 9-11 4 26z" fill="${b}"/><path d="M12 46h40v6H12z" fill="${c}"/><circle cx="32" cy="38" r="${3 + s % 3}" fill="${a}"/><circle cx="21" cy="40" r="2" fill="${a}"/><circle cx="43" cy="40" r="2" fill="${a}"/>`,
+  (a, b, c) => `<path d="M18 10h28M18 54h28" stroke="${a}" stroke-width="4" stroke-linecap="round"/><path d="M21 13h22q0 12-9 19q9 7 9 19H21q0-12 9-19q-9-7-9-19z" fill="${c}"/><path d="M25 21h14q-2 6-7 10q-5-4-7-10zM24 50q2-8 8-11q6 3 8 11z" fill="${b}"/>`,
+  (a, b, c, s) => `<path d="M35 6l5 5-4 27h-8L24 11z" fill="${b}"/><path d="M32 6v32" stroke="${a}" stroke-width="1.5"/><path d="M20 38h24v4H20z" fill="${a}"/><path d="M29 42h6v14h-6z" fill="${c}"/><circle cx="32" cy="57" r="${3 + s % 2}" fill="${a}"/>`,
+];
+export function relicSvg(r, known = true) {
+  const s = (r.id * 7919) % 997, h = (r.id * 47) % 360, F = FORMS[(r.id * 5 + r.r) % FORMS.length], rc = RARITIES[r.r].color;
+  const body = known ? F(`hsl(${h} 85% 82%)`, `hsl(${h} 62% 55%)`, `hsl(${(h + 24) % 360} 48% 26%)`, s) : F('#ffffff22', '#ffffff14', '#ffffff0c', s);
+  const halo = known && r.r >= 3 ? `<polygon points="${poly(6 + r.r, 30, s, .82)}" fill="${rc}" opacity="${.12 + r.r * .02}"/>` : '';
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">${halo}${body}</svg>`;
+}
+export function gearSvg(hue, tier = 1) {
+  const n = 7 + tier % 6, col = l => `hsl(${hue} 45% ${l}%)`;
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><polygon points="${poly(n, 27, 0, .78)}" fill="${col(52)}"/><circle cx="32" cy="32" r="15" fill="${col(24)}"/><polygon points="${poly(Math.min(9, 2 + tier), 11, 0, tier > 1 ? .5 : .3)}" fill="${col(82)}"/></svg>`;
+}
+export const abbr = n => { const w = n.replace(/[^A-Za-zÄÖÜäöüß ]/g, '').split(' '); return w.length > 1 ? w[0][0] + w[w.length - 1][0].toLowerCase() : n.slice(0, 2); };

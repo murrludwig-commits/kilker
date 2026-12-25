@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const mem = new Map();
+globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
+const { D, fmt } = await import('../js/num.js');
+const G = await import('../js/engine.js');
+const SV = await import('../js/save.js');
+const { DEPTS } = await import('../js/data/departments.js');
+const { RELICS } = await import('../js/data/relics.js');
+const { universe } = await import('../js/data/universes.js');
+const reset = f => { const s = G.fresh(); f?.(s); G.setState(s); return G.S; };
+const give = (s, d, l) => { s.res[d] = D.log(l); s.tot[d] = D.log(l); };
+
+test('große Zahlen', () => {
+  assert.ok(Math.abs(D.of(1e3).add(D.of(5)).num() - 1005) < 1e-9);
+  assert.equal(D.log(500000).add(D.log(3)).log10(), 500000);
+  assert.ok(D.of(5).sub(D.of(9)).zero);
+  assert.ok(D.of(1000).sub(D.of(999)).num() - 1 < 1e-9);
+  assert.equal(D.parse(D.log(12345.5).toString()).log10().toFixed(6), '12345.500000');
+  assert.equal(fmt(1234), '1.234'); assert.equal(fmt(1.5e6), '1,50 Mio'); assert.equal(fmt(D.log(100)), '1,00e100');
+});
+test('Mengenkauf kostet so viel wie Einzelkäufe', () => {
+  let s = reset(s => give(s, 1, 8)); for (let i = 0; i < 10; i++) G.buyProd(1, 0, 1); const a = s.res[1].num();
+  s = reset(s => give(s, 1, 8)); assert.equal(G.buyProd(1, 0, 10), 10); assert.ok(Math.abs(a - s.res[1].num()) < 1);
+  s = reset(s => give(s, 1, 8)); G.buyProd(1, 0, 'max'); assert.ok(!G.prodOffer(1, 0, 1).ok); assert.ok(!s.res[1].zero);
+  s = reset(s => give(s, 1, 2)); assert.equal(G.buyProd(1, 0, 1000), 0); assert.equal(s.own[1][0], 0);
+});
+test('Offline läuft nur, was automatisiert ist', () => {
+  const s = reset(s => { s.unl[2] = 1; s.own[1][0] = 20; s.own[2][0] = 20; s.mgr[2] = { l: 0, s: 0 }; });
+  const r = G.offline(3600);
+  assert.ok(s.res[1].zero, 'Energie ohne Manager pausiert'); assert.ok(s.res[2].num() > 0, 'Teilchen mit Manager laufen');
+  assert.deepEqual(r.paused.map(d => d.id), [1]);
+  const before = s.res[2]; G.offline(400 * 3600); assert.ok(s.res[2].gt(before)); assert.equal(G.offline(1e6).used, 8 * 3600);
+});
+test('Wiedergeburt: +1 % und richtige Behalte-Regeln', () => {
+  const s = reset(s => { give(s, 1, 14); s.own[1][0] = 50; s.up.e1 = 3; s.unl[2] = 1; s.mgr[1] = { l: 1, s: 0 }; s.rs.e1 = 1; s.rel[0] = 4; });
+  assert.ok(G.rebirth()); assert.equal(s.rb, 1); assert.ok(Math.abs(10 ** G.rebirthLog(1, {}) - 1.01) < 1e-9);
+  assert.equal(s.own[1][0], 0); assert.deepEqual(s.up, {}); assert.ok(s.res[1].zero);
+  assert.ok(s.mgr[1] && s.unl[2] && s.rs.e1 && s.rel[0] === 4); assert.ok(!s.seeds.zero);
+});
+test('mehrere Wiedergeburten gleichzeitig durch den Baum', () => {
+  reset(s => give(s, 1, 16)); assert.equal(G.rbGain(), 1);
+  reset(s => { give(s, 1, 16); s.rt = { r0: 1, r2: 3 }; }); assert.equal(G.rbGain(), 4);
+});
+test('Prestige: Belohnungsstufen und vollständiger Reset', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(n => Math.round(10 ** G.prBase(n))), [2, 15, 100, 15000, 1e6, 1e9]);
+  const s = reset(s => { give(s, 1, 19); s.rb = 12; s.rt = { r0: 2 }; s.rs.e1 = 1; s.mgr[1] = { l: 1, s: 0 }; s.rel[0] = 4; s.unl[2] = 1; s.auto.up = { on: 1, cfg: 0 }; });
+  assert.ok(G.canPrestige()); assert.ok(G.prestige());
+  assert.equal(s.pr, 1); assert.equal(s.rb, 0); assert.deepEqual([s.rt, s.rs, s.auto], [{}, {}, {}]); assert.equal(s.mgr[1], null); assert.equal(s.unl[2], 0); assert.equal(s.rel[0], 4); assert.ok(!s.pp.zero);
+  s.pt = { p0: 1 }; give(s, 1, 14); G.dirty(); G.recalc(); G.rebirth(); assert.equal(s.pt.p0, 1, 'Prestigebaum übersteht Wiedergeburt');
+  give(s, 1, 90); s.rb = 50; assert.ok(G.prestige()); assert.equal(s.pt.p0, 1, 'Prestigebaum übersteht Prestige');
+});
+test('genau drei Aufstiege je Universum, dann das nächste', () => {
+  const s = reset();
+  for (let i = 1; i <= 7; i++) {
+    s.pr = 40; s.pt = { p0: 1 }; s.at = { a0: 1 }; give(s, 1, 5000); s.uc[1] = D.of(77); assert.ok(G.ascend(), 'Aufstieg ' + i);
+    assert.equal(s.asc, i); assert.equal(s.u, 1 + Math.floor(i / 3)); assert.equal(s.pr, 0); assert.deepEqual(s.pt, {}); assert.equal(s.at.a0, 1); assert.equal(s.uc[1].num(), 77);
+  }
+  assert.ok(G.ascLog(2, {}) > G.ascLog(1, {}));
+  for (let u = 1; u < 60; u++) assert.equal(universe(u).techs.length, 6);
+});
+test('Relikte: Anzahl, Höchstmengen, Duplikate erhöhen den Bonus', () => {
+  assert.ok(RELICS.length >= 250 && RELICS.length <= 500); assert.equal(new Set(RELICS.map(r => r.name)).size, RELICS.length);
+  const s = reset(s => { s.unl[16] = 1; give(s, 16, 60); give(s, 1, 200); });
+  for (let i = 0; i < 25; i++) { G.draw(1, 'max'); s.dr[1] = 0; give(s, 16, 60); }
+  for (const id in s.rel) assert.ok(s.rel[id] <= RELICS[id].max);
+  const r = RELICS.find(x => x.t === 'all'); reset(s => { s.rel[r.id] = 1; }); const a = G.g('all'); reset(s => { s.rel[r.id] = 5; }); assert.ok(G.g('all') > a);
+});
+test('Automatisierung einzeln freischalten und einstellen', () => {
+  const s = reset(s => { s.unl[8] = 1; give(s, 8, 3); give(s, 1, 10); });
+  G.runAutos(); assert.equal(s.own[1][0], 0); assert.ok(G.unlockAuto('b1')); assert.ok(!G.unlockAuto('b1')); G.runAutos(); assert.ok(s.own[1][0] > 0);
+  s.auto.b1.on = 0; const n = s.own[1][0]; give(s, 1, 20); G.runAutos(); assert.equal(s.own[1][0], n);
+});
+test('Fusion: 3 zu 1, geheime Rezepte', () => {
+  const s = reset(s => { s.mc[0] = { 1: 10 }; }); assert.equal(G.fuse(0), 4); assert.deepEqual(s.mc[0], { 1: 1, 3: 1 });
+  s.mc[0] = { 4: 1 }; s.mc[1] = { 4: 1 }; assert.ok(G.combine(0, 1).ok); assert.equal(s.rc[0], 1); assert.ok(!G.combine(0, 5).ok);
+});
+test('Herausforderung: Regeln greifen und Abschluss zählt', () => {
+  const s = reset(s => { s.ct.pr = 5; s.pr = 3; }); G.startCh(1, 0); assert.ok(G.click().v.zero); assert.equal(G.rbGain(), 0);
+  give(s, 1, 31); G.tick(1); assert.ok(s.ch.done['1-0']); assert.equal(s.ch.act, null);
+});
+test('Speichern, Laden, Beschädigung, Export', async () => {
+  let s = reset(s => { give(s, 1, 4321.5); s.own[1][2] = 7; s.mgr[3] = { l: 2, s: 1 }; s.uc = { 1: D.of(5) }; s.set.amt = 'max'; });
+  assert.ok(SV.save()); reset(); assert.ok((await SV.load()).found);
+  assert.equal(G.S.res[1].log10().toFixed(3), '4321.500'); assert.equal(G.S.own[1][2], 7); assert.deepEqual(G.S.mgr[3], { l: 2, s: 1 }); assert.equal(G.S.set.amt, 'max'); assert.ok(G.S.uc[1] instanceof D);
+  const x = SV.exportText(); assert.equal(SV.peek(JSON.stringify(SV.readText(x))).play, 0); assert.equal(SV.readText(x.slice(0, -40)), null); assert.equal(SV.readText('Unsinn'), null);
+  SV.backup('Test'); mem.set('eu.save', mem.get('eu.save').replace('4', '5')); reset();
+  const r = await SV.load(); assert.ok(r.found && r.damaged); assert.equal(G.S.own[1][2], 7, 'Backup springt ein');
+  for (let i = 0; i < 12; i++) SV.backup('n' + i); assert.ok(SV.backups().length <= 6);
+  const old = JSON.parse(JSON.stringify(G.S)); delete old.chn; delete old.set.q; const v = SV.revive(JSON.stringify(old)); assert.equal(v.chn.length, 12); assert.equal(v.set.q, 2, 'ältere Stände werden ergänzt');
+});
+test('alle 26 Abteilungen haben erfüllbare, beschriftete Bedingungen', () => {
+  assert.equal(DEPTS.length, 26); reset();
+  for (const d of DEPTS) { assert.equal(d.prods.length, 5); for (const c of d.need) { assert.equal(typeof G.condOk(c), 'boolean'); assert.ok(!/undefined/.test(G.condText(c))); } }
+});
