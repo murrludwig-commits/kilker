@@ -1,8 +1,9 @@
 // Start, Spielschleife, Eingaben
-import { fmt, fmtCfg, fmtInt, time } from './num.js';
+import { fmt, fmtX, fmtCfg, fmtInt, time } from './num.js';
 import * as G from './engine.js';
 import * as SV from './save.js';
 import * as C from './ui/cosmos.js';
+import * as FX from './ui/fx.js';
 import { ui, PAGES, NAV, top, topKey, nav, coreInfo, coreKey, relicInfo, oddsHtml } from './ui/pages.js';
 import { $, View, toast, dialog, esc } from './ui/core.js';
 import { DEPTS } from './data/departments.js';
@@ -35,10 +36,12 @@ let tour = [];
 function go(p) {
   if (!PAGES[p]) return;
   ui.page = p; document.body.dataset.page = p; if ($('#dlg').open) $('#dlg').close();
-  redraw(); $('#page').scrollTop = 0; scrollTo(0, 0);
+  redraw(); const pe = $('#page'); pe.classList.remove('enter'); void pe.offsetWidth; pe.classList.add('enter'); setTimeout(() => pe.classList.remove('enter'), 700); pe.scrollTop = 0; scrollTo(0, 0);
   const n = Date.now(); tour = [...tour.filter(x => n - x[1] < 20000 && x[0] !== p), [p, n]]; if (tour.length === NAV.length) G.secret(7);
 }
 const ask = (title, html, yes, f, bad) => (G.S.set.confirm || bad ? dialog(title, html, [['Abbrechen', null], [yes, f, bad ? 'bad' : 'hot']]) : f());
+
+const reset = (kind, f, text) => FX.sequence(kind, universe(G.S.u).pal, () => { f(); G.recalc(); draw(); }, text);
 
 // ───────── Aktionen (data-a="name|arg|arg")
 let titleHits = 0;
@@ -46,18 +49,18 @@ const A = {
   go, more: () => dialog('Menü', `<div class="menu">${[...$('#nav').querySelectorAll('button:not(.only)')].map(b => b.outerHTML).join('')}</div>`),
   title: () => { if (++titleHits === 13) G.secret(1); }, amt: v => { G.S.set.amt = isNaN(v) ? v : +v; redraw(); },
   open: d => { ui.dept = +d; go('prod'); }, buy: (d, i) => G.buyProd(+d, +i, G.S.set.amt), allprod: d => { let n = 0; for (let i = 4; i >= 0; i--) n += G.buyProd(+d, i, 'max', .3); for (let i = 4; i >= 0; i--) n += G.buyProd(+d, i, 'max', .9); toast(n ? fmtInt(n) + ' Anlagen gebaut' : 'Dafür reichen die Mittel noch nicht'); },
-  mgr: d => G.hireMgr(+d), spec: d => G.cycleMgr(+d), du: (d, i) => G.buyDu(+d, +i), evo: (d, p) => { if (G.evolve(+d, +p)) C.burst(); },
+  mgr: d => G.hireMgr(+d), spec: d => G.cycleMgr(+d), du: (d, i) => G.buyDu(+d, +i), evo: (d, p) => { const r = G.evolve(+d, +p); if (r) C.burst(); return r; },
   dinfo: d => { const x = DEPTS[d - 1]; G.S.unl[d] ? A.open(d) : dialog(x.name, `<p>${x.text}</p><h3>Freischaltung</h3><ul class="need">${x.need.map(c => `<li class="${G.condOk(c) ? 'ok' : ''}"><span>${esc(G.condText(c))}</span></li>`).join('')}</ul>`); },
   cat: c => { ui.cat = c; redraw(); }, up: id => G.buyUp(id, G.S.set.amt), allup: () => { let n = 0; for (const u of UPGRADES) if (G.upVisible(u)) n += G.buyUp(u.id, 'max', .5); for (const u of UPGRADES) if (G.upVisible(u)) n += G.buyUp(u.id, 'max'); toast(n ? fmtInt(n) + ' Stufen gekauft' : 'Dafür reichen die Mittel noch nicht'); },
-  mc: id => G.buyMachine(+id, G.S.set.amt === 'max' ? 'max' : 1), fuse: id => { const n = G.fuse(+id); if (n) toast(n + (n === 1 ? ' Fusion' : ' Fusionen')); }, fuseall: () => { let n = 0; for (const m of MACHINES) n += G.fuse(m.id); toast(n ? n + ' Fusionen abgeschlossen' : 'Du brauchst drei gleiche Maschinen'); },
+  mc: id => G.buyMachine(+id, G.S.set.amt === 'max' ? 'max' : 1), fuse: id => { const n = G.fuse(+id); if (n) C.burst(20); return n; }, fuseall: () => { let n = 0; for (const m of MACHINES) n += G.fuse(m.id); toast(n ? n + ' Fusionen abgeschlossen' : 'Du brauchst drei gleiche Maschinen'); },
   pick: id => { id = +id; ui.combo = ui.combo.includes(id) ? ui.combo.filter(x => x !== id) : [...ui.combo, id].slice(-2); }, combine: () => { const r = G.combine(...ui.combo); ui.combo = []; toast(r.msg, r.ok ? 'gold' : ''); if (r.ok) C.burst(120); },
-  chain: id => { G.S.chn[id].on ^= 1; }, autou: id => { if (G.unlockAuto(id)) toast(G.AUTO[id].name + ' freigeschaltet'); }, autot: id => { G.S.auto[id].on ^= 1; },
-  rs: id => G.buyRs(id), draw: (c, k) => { const r = G.draw(+c, k === 'max' ? k : +k); if (r) { ui.pull = r; const b = r.list[0] && RELICS[r.list[0].id]; if (b?.r >= 4) { toast(`${b.name} gefunden`, 'gold'); C.burst(100); } } }, odds: c => dialog('Ziehungschancen', oddsHtml(+c)), rar: r => { ui.rar = +r; }, relic: id => dialog(G.relCount(id) ? RELICS[id].name : 'Unentdecktes Relikt', relicInfo(RELICS[id])),
+  chain: id => { G.S.chn[id].on ^= 1; }, autou: id => { const r = G.unlockAuto(id); if (r) toast(G.AUTO[id].name + ' freigeschaltet'); return r; }, autot: id => { G.S.auto[id].on ^= 1; },
+  rs: id => G.buyRs(id), draw: (c, k) => { const r = G.draw(+c, k === 'max' ? k : +k); if (r) { r.at = Date.now(); ui.pull = r; const f = r.list[0], b = f && RELICS[f.id]; if (b && (b.r >= 6 || b.r >= 4 && f.neu)) { FX.relicCard(b); C.burst(60); } return r.k; } }, odds: c => dialog('Ziehungschancen', oddsHtml(+c)), rar: r => { ui.rar = +r; }, relic: id => dialog(G.relCount(id) ? RELICS[id].name : 'Unentdecktes Relikt', relicInfo(RELICS[id])),
   gt: k => { ui.gt = k; }, claim: i => { if (G.claimMission(+i)) { toast('Mission erfüllt, Belohnung erhalten'); C.burst(30); } },
-  rebirth: () => G.rbGain() && ask('Wiedergeburt vollziehen?', `<p>Du erhältst ${fmtInt(G.rbGain())} Wiedergeburten und ${fmt(G.seedGain())} Seelenfunken. Energie, Ressourcen, Anlagen und Upgrades beginnen von vorn.</p>`, 'Wiedergeburt', () => { G.rebirth(); }),
-  prestige: () => G.canPrestige() && ask('Prestige vollziehen?', `<p>Alles wird zurückgesetzt, auch Wiedergeburten und ihr Baum. Relikte, Erfolge und der Prestigebaum bleiben. Du erhältst ${fmt(G.ppGain())} Prestigekerne.</p>`, 'Prestige', () => { G.prestige(); }),
-  ascend: () => G.canAscend() && ask('Aufsteigen?', `<p>Der gesamte Fortschritt dieses Durchlaufs, alle Prestiges und der Prestigebaum werden zurückgesetzt. Du erhältst ${G.apGain()} Aufstiegssterne.</p>`, 'Aufsteigen', () => { G.ascend(); }),
-  node: (k, id) => { ui.node[k] = id; }, nbuy: (k, id) => { if (G.buyNode(k, id)) C.burst(20); }, uni: u => { if (+u <= G.S.u) ui.uni = +u; }, um: (u, i) => G.buyUm(+u, +i, G.S.set.amt), tech: (u, i) => G.buyTech(+u, +i),
+  rebirth: () => G.rbGain() && ask('Wiedergeburt vollziehen?', `<p>Du erhältst ${fmtInt(G.rbGain())} Wiedergeburten und ${fmt(G.seedGain())} Seelenfunken. Energie, Ressourcen, Anlagen und Upgrades beginnen von vorn.</p>`, 'Wiedergeburt', () => reset('rebirth', () => G.rebirth(), () => ['Wiedergeburt', `${fmtInt(G.S.rb)} Leben, Urenergie ${fmtX(G.rebirthLog(G.S.rb))}`])),
+  prestige: () => G.canPrestige() && ask('Prestige vollziehen?', `<p>Alles wird zurückgesetzt, auch Wiedergeburten und ihr Baum. Relikte, Erfolge und der Prestigebaum bleiben. Du erhältst ${fmt(G.ppGain())} Prestigekerne.</p>`, 'Prestige', () => reset('prestige', () => G.prestige(), () => [`Prestige ${G.S.pr}`, `Urenergie ${fmtX(G.prestigeLog(G.S.pr))}`])),
+  ascend: () => G.canAscend() && ask('Aufsteigen?', `<p>Der gesamte Fortschritt dieses Durchlaufs, alle Prestiges und der Prestigebaum werden zurückgesetzt. Du erhältst ${G.apGain()} Aufstiegssterne.</p>`, 'Aufsteigen', () => reset('ascend', () => G.ascend(), () => [G.ascIn() ? `Aufstieg ${G.S.asc}` : universe(G.S.u).name, G.ascIn() ? 'Die Basisproduktion steigt um das Millionenfache' : `Universum ${G.S.u} beginnt`])),
+  node: (k, id) => { ui.node[k] = id; }, nbuy: (k, id) => { const r = G.buyNode(k, id); if (r) C.burst(20); return r; }, uni: u => { if (+u <= G.S.u) ui.uni = +u; }, um: (u, i) => G.buyUm(+u, +i, G.S.set.amt), tech: (u, i) => G.buyTech(+u, +i),
   ch: (u, i) => ask('Herausforderung beginnen?', `<p>${universe(+u).challenges[i][1]}. Dein aktueller Durchlauf beginnt von vorn, ohne Belohnung.</p>`, 'Beginnen', () => { SV.backup('Vor Herausforderung'); G.startCh(+u, +i); redraw(); }), chstop: () => ask('Herausforderung abbrechen?', '<p>Dein Durchlauf beginnt danach von vorn.</p>', 'Abbrechen und neu beginnen', () => { G.stopCh(); redraw(); }),
   mech: v => G.mechAct(+v), ab: id => G.useAbility(+id),
   set: (k, v) => { G.S.set[k] = isNaN(v) ? v : +v; applySettings(); vTop.key = vCore.key = null; redraw(); },
@@ -70,20 +73,26 @@ const A = {
 };
 function adopt(o, label) { SV.adopt(o, label); refresh(); toast('Spielstand geladen'); }
 function refresh() { palU = 0; ui.uni = 0; ui.dept = 1; ui.pull = null; applySettings(); vTop.key = vCore.key = null; last = Date.now(); redraw(); }
-function act(str) { const [n, ...a] = str.split('|'); A[n]?.(...a); G.recalc(); draw(); }
+const FEEL = new Set(['buy', 'up', 'du', 'mgr', 'rs', 'mc', 'um', 'tech', 'nbuy', 'autou', 'draw', 'evo', 'claim', 'fuse', 'chain']); // Käufe mit sichtbarer Rückmeldung
+function act(str, el) {
+  const [n, ...a] = str.split('|'), feel = FEEL.has(n) && el?.isConnected, box = feel && el.getBoundingClientRect(), o = n === 'buy' ? G.msCount(G.S.own[+a[0]][+a[1]]) : 0, v = A[n]?.(...a); G.recalc(); draw();
+  if (!feel || v === false || v === 0) return;
+  FX.buyFx(box, typeof v === 'number' ? '+' + fmtInt(v) : ''); C.attract(box.left + box.width / 2, box.top + box.height / 2, 5);
+  if (n === 'buy' && G.msCount(G.S.own[+a[0]][+a[1]]) > o) { const row = document.querySelector(`[data-a="${str}"]`)?.closest('.prod'); row?.animate?.([{ filter: 'brightness(2.4)' }, { filter: 'none' }], 700); C.burst(24); }
+}
 
 let hold = 0, held = false;
 const stopHold = () => { clearTimeout(hold); clearInterval(hold); hold = 0; };
 document.addEventListener('pointerdown', e => {
   idle = 0; held = false; stopHold();
   const b = e.target.closest('[data-h]'); if (!b || e.button) return;
-  const s = b.dataset.a; hold = setTimeout(() => { held = true; hold = setInterval(() => act(s), 90); }, 380);
+  const s = b.dataset.a; hold = setTimeout(() => { held = true; hold = setInterval(() => act(s, document.querySelector(`[data-a="${s}"]:not(.off)`)), 90); }, 380);
 });
 for (const x of ['pointerup', 'pointercancel', 'blur']) addEventListener(x, stopHold);
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   if (held && b.dataset.h !== undefined) { held = false; return; }
-  if (b.getAttribute('aria-disabled') !== 'true') act(b.dataset.a);
+  if (b.getAttribute('aria-disabled') !== 'true') act(b.dataset.a, b);
 });
 document.addEventListener('keydown', e => { idle = 0; if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('tr[data-a]')) { e.preventDefault(); act(e.target.dataset.a); } });
 document.addEventListener('contextmenu', e => { if (e.target.closest('[data-h],#corebtn')) e.preventDefault(); });
@@ -101,14 +110,15 @@ function tap(x, y) { if (!ready) return; const r = G.click(); C.hit(x, y, G.S.se
 core.addEventListener('pointerdown', e => { if (e.button) return; const b = core.getBoundingClientRect(); tap(e.clientX - b.left, e.clientY - b.top); });
 core.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); tap(); } });
 
+const seenUnl = new Set(); // große Karte nur beim ersten Mal je Sitzung
 // ───────── Meldungen aus der Spiellogik
 G.on((type, d) => {
   switch (type) {
-    case 'unlock': if (ready) { toast(`Neue Abteilung: ${d.name}`, 'gold'); C.burst(50); } break;
+    case 'unlock': if (ready) { G.S.prT > 5 && G.S.ct.pr === 0 || !seenUnl.has(d.id) ? FX.unlockCard(d) : toast('Offen: ' + d.name); seenUnl.add(d.id); C.burst(50); } break;
     case 'ach': toast('Erfolg: ' + d.name); break;
     case 'combo': toast(`Kombination entdeckt: ${d.name}, ${describe(d.fx, false)}`, 'gold'); break;
     case 'secret': toast('Geheimnis entdeckt: ' + SECRETS[d].name, 'gold'); C.burst(120); break;
-    case 'relic': toast('Einzigartiges Relikt: ' + d.name, 'gold'); break;
+    case 'relic': FX.relicCard(d); break;
     case 'challenge': toast('Herausforderung bestanden: ' + universe(d.u).challenges[d.i][0], 'gold'); C.burst(120); break;
     case 'melt': toast('Kernschmelze! Produktion für 60 Sekunden gedrosselt', 'bad'); break;
     case 'toast': toast(d); break;
@@ -123,8 +133,8 @@ G.on((type, d) => {
 function showComet(c) {
   const box = $('#comet'); box.innerHTML = '';
   if (!c) return;
-  const b = document.createElement('button'); b.setAttribute('aria-label', 'Komet fangen'); b.style.left = 8 + c.x * 76 + '%'; b.style.top = 18 + c.y * 55 + '%'; b.innerHTML = '<i></i>';
-  b.onclick = e => { e.stopPropagation(); const m = G.catchComet(); box.innerHTML = ''; if (m) toast(m, 'gold'); };
+  const b = document.createElement('button'); b.setAttribute('aria-label', 'Komet fangen'); b.style.left = 6 + c.x * 50 + '%'; b.style.top = 34 + c.y * 40 + '%'; b.innerHTML = '<u></u><i></i>';
+  b.onclick = e => { e.stopPropagation(); const m = G.catchComet(), r = b.getBoundingClientRect(); FX.buyFx(r); C.attract(r.left + 38, r.top + 38, 16); box.innerHTML = ''; if (m) toast(m, 'gold'); };
   box.append(b);
 }
 
@@ -165,4 +175,4 @@ async function start() {
   self.claude?.hot?.snapshot?.(() => { SV.save(); return {}; });
 }
 start();
-if (/[?&]dev\b/.test(location.search)) self.EU = { G, SV, go, draw }; // nur zum Testen: index.html?dev
+if (/[?&]dev\b/.test(location.search)) self.EU = { G, SV, C, go, draw }; // nur zum Testen: index.html?dev

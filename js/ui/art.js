@@ -33,4 +33,12 @@ export function gearSvg(hue, tier = 1) {
   const n = 7 + tier % 6, col = l => `hsl(${hue} 45% ${l}%)`;
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><polygon points="${poly(n, 27, 0, .78)}" fill="${col(52)}"/><circle cx="32" cy="32" r="15" fill="${col(24)}"/><polygon points="${poly(Math.min(9, 2 + tier), 11, 0, tier > 1 ? .5 : .3)}" fill="${col(82)}"/></svg>`;
 }
+// Emissionsspektrum: jede Abteilung hat ihr eigenes, festes Linienmuster
+const specC = new Map();
+export function spectrum(id) {
+  if (specC.has(id)) return specC.get(id);
+  let n = id * 7717 + 13; const r = () => (n = n * 16807 % 2147483647) / 2147483647, L = Array.from({ length: 5 + id % 6 }, r).sort((a, b) => a - b), s = [];
+  for (const x of L) { const p = 3 + x * 94, w = .5 + r() * 1.1, c = `hsl(${Math.round(x * 285)} 95% ${62 + r() * 16}%)`; s.push(`linear-gradient(${c},${c}) ${p.toFixed(1)}% 0/${(w * 2).toFixed(1)}px 100% no-repeat`); }
+  const v = s.join(','); specC.set(id, v); return v;
+}
 export const abbr = n => { const w = n.replace(/[^A-Za-zÄÖÜäöüß ]/g, '').split(' '); return w.length > 1 ? w[0][0] + w[w.length - 1][0].toLowerCase() : n.slice(0, 2); };

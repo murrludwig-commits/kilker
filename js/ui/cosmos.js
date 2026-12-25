@@ -1,9 +1,11 @@
 // Zwei Zeichenflächen: Hintergrund (Nebel, Sterne) und Kern (12 Entwicklungsstufen von Funke bis Multiversum)
+import * as GLV from './gl.js';
 const TAU = Math.PI * 2, rnd = (a = 1, b = 0) => b + Math.random() * (a - b);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let q = 2, pal = null, bg, bx, cv, cx, W = 0, H = 0, CW = 0, CH = 0, dprB = 1, dprC = 1, neb = null, stars = [], parts = [], floats = [], waves = [], pulse = 0, stage = 0, shoot = null, coreCol = '#ffcf5c', coreCol2 = '#ff6b6b';
 export const STAGES = ['Urfunke', 'Teilchenwolke', 'Atom', 'Molekül', 'Kristall', 'Weltmaschine', 'Planet', 'Stern', 'Galaxie', 'Schwarzes Loch', 'Universum', 'Multiversum'];
-export function stageOf(unl) { let s = 0; [[2, 1], [3, 2], [4, 3], [6, 4], [7, 5], [9, 6], [10, 7], [11, 8], [12, 9], [13, 10], [14, 11]].forEach(([d, v]) => { if (unl[d]) s = Math.max(s, v); }); return s; }
+export const dev = { force: null }; // nur für Bildprüfungen
+export function stageOf(unl) { if (dev.force !== null) return dev.force; let s = 0; [[2, 1], [3, 2], [4, 3], [6, 4], [7, 5], [9, 6], [10, 7], [11, 8], [12, 9], [13, 10], [14, 11]].forEach(([d, v]) => { if (unl[d]) s = Math.max(s, v); }); return s; }
 
 const glow = new Map();
 function sprite(c) { // vorgerechneter Leuchtpunkt
@@ -18,7 +20,7 @@ function sprite(c) { // vorgerechneter Leuchtpunkt
   }
   return s;
 }
-const dot = (x, X, Y, r, c, a = 1) => { x.globalAlpha = a; x.drawImage(sprite(c), X - r, Y - r, r * 2, r * 2); };
+const dot = (x, X, Y, r, c, a = 1) => { x.globalAlpha = a; x.globalCompositeOperation = 'lighter'; x.drawImage(sprite(c), X - r, Y - r, r * 2, r * 2); x.globalCompositeOperation = 'source-over'; };
 
 const seeded = n => () => (n = (n * 16807) % 2147483647) / 2147483647;
 const R1 = seeded(4242);
@@ -38,7 +40,7 @@ const DRAW = [
   },
   (x, R, t) => { for (const p of cloud) { const a = p.a + t * p.s * .5, r = p.r * R * (.75 + .12 * Math.sin(t + p.z)); dot(x, Math.cos(a) * r, Math.sin(a) * r * .8, R * (.05 + p.k * .09), p.k > .5 ? coreCol : coreCol2, .9); } dot(x, 0, 0, R * .42, coreCol, .9); },
   (x, R, t) => { // Atom
-    for (let i = 0; i < 3; i++) { const rot = i * Math.PI / 3 + t * .08; x.globalAlpha = .6; ringP(x, R * .88, R * .32, rot, R * .014, coreCol); const a = t * (1.5 + i * .3) + i * 2, px = Math.cos(a) * R * .88, py = Math.sin(a) * R * .32; dot(x, px * Math.cos(rot) - py * Math.sin(rot), px * Math.sin(rot) + py * Math.cos(rot), R * .12, '#9fe8ff'); }
+    for (let i = 0; i < 3; i++) { const rot = i * Math.PI / 3 + t * .08; x.globalAlpha = .6; ringP(x, R * .88, R * .32, rot, R * .014, coreCol); const a = t * (1.5 + i * .3) + i * 2, px = Math.cos(a) * R * .88, py = Math.sin(a) * R * .32; for (let j = 0; j < 16; j++) { const b = a - j * .055, X = Math.cos(b) * R * .88, Y = Math.sin(b) * R * .32; dot(x, X * Math.cos(rot) - Y * Math.sin(rot), X * Math.sin(rot) + Y * Math.cos(rot), R * (.13 - j * .006), '#9fe8ff', 1 - j / 16); } }
     for (let i = 0; i < 12; i++) { const a = i * 2.4 + t * .2, r = R * .15 * Math.sqrt(i) / 1.9; x.save(); x.translate(Math.cos(a) * r, Math.sin(a) * r); x.globalAlpha = 1; ball(x, R * .105, [[0, '#fff'], [.35, i % 2 ? coreCol : coreCol2], [1, i % 2 ? '#7a4a10' : '#6b1a2c']]); x.restore(); }
   },
   (x, R, t) => { // Molekül
@@ -85,11 +87,18 @@ const DRAW = [
   },
 ];
 
-function makeNebula() {
-  neb = document.createElement('canvas'); const w = neb.width = Math.max(2, Math.round(W / 3)), h = neb.height = Math.max(2, Math.round(H / 3)), x = neb.getContext('2d');
-  x.fillStyle = pal.bg; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'screen';
-  const m = Math.max(w, h), r = seeded(99);
-  for (let i = 0; i < 26; i++) { const c = pal.neb[i % 3], k = r(), X = w * (.1 + k * 1.0), Y = h * (.95 - k * .85) + (r() - .5) * h * .5, s = m * (.08 + r() * .24), g = x.createRadialGradient(X, Y, 0, X, Y, s); g.addColorStop(0, c); g.addColorStop(1, 'transparent'); x.globalAlpha = .1 + r() * .14; x.fillStyle = g; x.fillRect(0, 0, w, h); }
+const rgb = c => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return x.getImageData(0, 0, 1, 1).data; };
+const G2 = Array.from({ length: 4096 }, () => R1()), n2 = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), f = x - X, g = y - Y, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), h = (a, b) => G2[(a & 63) * 64 + (b & 63)]; return (h(X, Y) * (1 - u) + h(X + 1, Y) * u) * (1 - v) + (h(X, Y + 1) * (1 - u) + h(X + 1, Y + 1) * u) * v; };
+const f2 = (x, y) => { let v = 0, a = .5; for (let i = 0; i < 5; i++) { v += a * n2(x, y); x = x * 2.03 + 11.3; y = y * 2.03 + 5.7; a *= .5; } return v; };
+function makeNebula() { // Gaswolken aus verzerrtem Rauschen, einmal klein berechnet und weich vergrößert
+  neb = document.createElement('canvas'); const m = Math.max(W, H, 2), k = 300 / m, w = neb.width = Math.max(2, Math.round(W * k)), h = neb.height = Math.max(2, Math.round(H * k)), x = neb.getContext('2d'), im = x.createImageData(w, h), d = im.data, c0 = rgb(pal.bg), C = pal.neb.map(rgb);
+  for (let j = 0, o = 0; j < h; j++) for (let i = 0; i < w; i++, o += 4) {
+    const X = i / 300 * 4.6, Y = j / 300 * 4.6, wx = f2(X + 3, Y + 9), wy = f2(X + 17, Y + 1), v = f2(X + wx * 2.6, Y + wy * 2.6), dust = f2(X * 2.4 + wy * 2 + 30, Y * 2.4 + wx * 2), diag = 1 - Math.min(1, Math.abs(i / w - (1 - j / h) + (wx - .5) * .7) * 1.35);
+    let e = Math.max(0, v - .34) * 3.1 * (.22 + diag * .95); e *= 1 - Math.max(0, dust - .48) * 2.1; e = Math.max(0, e); const p = Math.min(1, wx * 1.5 - .15), q = Math.max(0, wy - .52) * 2.6;
+    for (let z = 0; z < 3; z++) d[o + z] = c0[z] * (.62 + v * .5) + (C[0][z] * (1 - p) + C[1][z] * p + C[2][z] * q) * e * .62 + e * e * 12;
+    d[o + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
 }
 function resize() {
   dprB = q > 1 ? Math.min(2, devicePixelRatio || 1) : 1; W = innerWidth; H = innerHeight; bg.width = W * dprB; bg.height = H * dprB;
@@ -98,20 +107,25 @@ function resize() {
   if (pal) makeNebula();
 }
 function sizeCore() { const b = cv.getBoundingClientRect(); if (!b.width) { CW = 0; return; } dprC = Math.min(q > 1 ? 2 : 1.5, devicePixelRatio || 1); CW = b.width; CH = b.height; cv.width = CW * dprC; cv.height = CH * dprC; }
-export function init(bgEl, coreEl) { bg = bgEl; cv = coreEl; bx = bg.getContext('2d', { alpha: false }); cx = cv.getContext('2d'); addEventListener('resize', resize); new ResizeObserver(sizeCore).observe(cv); resize(); requestAnimationFrame(frame); }
-export function setPalette(p) { pal = p; coreCol = p.a; coreCol2 = p.b; if (bg) makeNebula(); }
-export function setQuality(v) { q = v; resize(); sizeCore(); }
-export const setStage = s => { if (s !== stage) { stage = s; burst(40); } };
+export function init(bgEl, coreEl) { bg = bgEl; cv = coreEl; bx = bg.getContext('2d', { alpha: false }); GLV.init(document.getElementById('coregl')); cx = cv.getContext('2d'); addEventListener('resize', resize); new ResizeObserver(sizeCore).observe(cv); resize(); requestAnimationFrame(frame); }
+export function setPalette(p) { pal = p; coreCol = p.a; coreCol2 = p.b; GLV.colors(p.a, p.b); if (bg) makeNebula(); }
+export function setQuality(v) { q = v; if (!v) GLV.clear(); resize(); sizeCore(); }
+export const setStage = s => { if (s !== stage) { prev = stage; stage = s; tr = CW && !reduce.matches ? 0 : 1; } };
 
 export function hit(px, py, text, crit) {
-  pulse = 1; const x = px ?? CW / 2, y = py ?? CH / 2;
+  pulse = 1; sprV -= crit ? 3.2 : 1.7; heat = Math.min(1, heat + .07); const x = px ?? CW / 2, y = py ?? CH / 2;
   if (q) for (let i = 0; i < (crit ? 22 : 7) * q / 2; i++) { const a = rnd(TAU), v = rnd(crit ? 260 : 150, 40); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: rnd(.9, .4), m: .9, r: rnd(9, 4), c: i % 2 ? coreCol : coreCol2 }); }
   if (parts.length > 260) parts.splice(0, parts.length - 260);
   if (text) { floats.push({ x: x + rnd(18, -18), y: y - 12, l: 1, text, crit }); if (floats.length > 24) floats.shift(); }
 }
 export function burst(n = 60) { waves.push(0); for (let i = 0; i < n * q / 2; i++) { const a = rnd(TAU), v = rnd(420, 90); parts.push({ x: CW / 2, y: CH / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: rnd(1.5, .6), m: 1.5, r: rnd(14, 5), c: i % 2 ? coreCol : coreCol2 }); } }
 
-let last = 0, skip = 0;
+const GLS = new Set([0, 4, 5, 6, 7, 8, 9, 10, 11]); // diese Stufen zeichnet der Shader vollständig
+let last = 0, skip = 0, spr = 1, sprV = 0, heat = 0, prev = 0, tr = 1, mx = 0, my = 0, tx = 0, ty = 0, orbit = [];
+addEventListener('pointermove', e => { tx = e.clientX / innerWidth * 2 - 1; ty = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+export const attract = (px, py, n = 6) => { // Funken fliegen aus der Oberfläche in den Kern
+  if (!CW || !cv.offsetParent || !q || reduce.matches) return; const b = cv.getBoundingClientRect(); for (let i = 0; i < n; i++) orbit.push({ x: px - b.left, y: py - b.top, sx: rnd(120, -120), sy: rnd(120, -120), l: 0, d: rnd(.9, .5) }); if (orbit.length > 80) orbit.splice(0, orbit.length - 80);
+};
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden || !pal) return;
@@ -119,15 +133,23 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016), t = now / 1000 * (reduce.matches ? .15 : 1); last = now;
   // Hintergrund mit halber Bildrate
   if (q < 2 || (skip = (skip + 1) % 2) === 0) {
-    const x = bx; x.setTransform(dprB, 0, 0, dprB, 0, 0); x.globalAlpha = 1; x.drawImage(neb, 0, 0, W, H);
-    for (const s of stars) { x.globalAlpha = .35 + .5 * Math.abs(Math.sin(t * .5 * s.d + s.z)); x.fillStyle = s.c; const X = ((s.x * W - t * 3 * s.d) % W + W) % W; x.fillRect(X, s.y * H, s.r, s.r); }
+    const x = bx; x.setTransform(dprB, 0, 0, dprB, 0, 0); x.globalAlpha = 1; x.imageSmoothingQuality = 'high'; const sw = 1.06 + .02 * Math.sin(t * .05); x.drawImage(neb, -W * (sw - 1) / 2 - mx * 12, -H * (sw - 1) / 2 - my * 12, W * sw, H * sw);
+    for (const s of stars) { x.globalAlpha = .35 + .5 * Math.abs(Math.sin(t * .5 * s.d + s.z)); x.fillStyle = s.c; const X = ((s.x * W - t * 3 * s.d) % W + W) % W; const Y = s.y * H - my * 16 * s.d, X2 = X - mx * 16 * s.d; if (s.r > 1.9) { dot(x, X2, Y, s.r * 3.4, s.c, x.globalAlpha); } else x.fillRect(X2, Y, s.r, s.r); }
     if (!shoot && Math.random() < .0015 && !reduce.matches) shoot = { x: rnd(W), y: rnd(H * .5), l: 1 };
     if (shoot) { shoot.l -= dt * 2.4; shoot.x += 14; shoot.y += 6; x.globalAlpha = Math.max(0, shoot.l); x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(shoot.x, shoot.y); x.lineTo(shoot.x - 70, shoot.y - 30); x.stroke(); if (shoot.l <= 0) shoot = null; }
   }
+  mx += (tx - mx) * dt * 3; my += (ty - my) * dt * 3;
   if (!CW || !cv.offsetParent) return;
-  const x = cx, R = Math.min(CW, CH) * .4; pulse = Math.max(0, pulse - dt * 6);
-  x.setTransform(dprC, 0, 0, dprC, 0, 0); x.clearRect(0, 0, CW, CH); x.save(); x.translate(CW / 2, CH / 2); const k = 1 + pulse * .06 + Math.sin(t * 1.2) * .012; x.scale(k, k);
-  DRAW[stage](x, R, t); x.restore(); x.globalAlpha = 1;
+  // Feder für den Klick, Übergang zwischen den Stufen
+  const x = cx, R = Math.min(CW, CH) * .4; pulse = Math.max(0, pulse - dt * 5); heat = Math.max(0, heat - dt * .22); sprV += ((1 - spr) * 260 - sprV * 13) * dt; spr = Math.max(.8, Math.min(1.25, spr + sprV * dt));
+  let show = stage, ts = 1, white = 0;
+  if (tr < 1) { const was = tr; tr = Math.min(1, tr + dt / 1.5); if (tr < .4) { show = prev; const u = tr / .4; ts = 1 - u * u * u * .97; white = u * u; } else { if (was < .4) burst(120); const u = (tr - .4) / .6; ts = 1 - 2 ** (-9 * u) * Math.cos(u * 11); white = Math.max(0, 1 - u * 2.2); } }
+  const k = spr * ts * (1 + Math.sin(t * 1.2) * .012), gl = q > 0 && GLV.ok;
+  if (gl) GLV.draw(CW, CH, Math.min(1.6, dprC), { t, scale: k, heat, pulse, stage: show, mx, my }, dt);
+  x.setTransform(dprC, 0, 0, dprC, 0, 0); x.clearRect(0, 0, CW, CH);
+  if (!gl || !GLS.has(show)) { x.save(); x.translate(CW / 2 + mx * R * .05, CH / 2 + my * R * .05); x.scale(k, k); DRAW[show](x, R, t); x.restore(); x.globalAlpha = 1; }
+  if (white) dot(x, CW / 2, CH / 2, R * (.5 + white * 1.3), '#ffffff', white);
+  let o = 0; for (const p of orbit) { p.l += dt / p.d; if (p.l >= 1) { pulse = Math.max(pulse, .5); continue; } const u = p.l, e = u * u, w = Math.sin(u * Math.PI); for (let j = 0; j < 3; j++) { const f = Math.max(0, e - j * .03); dot(x, p.x + (CW / 2 - p.x) * f + p.sx * w, p.y + (CH / 2 - p.y) * f + p.sy * w, 8 - j * 2, coreCol, .9 - j * .25); } orbit[o++] = p; } orbit.length = o;
   waves = waves.map(w => w + dt * 1.3).filter(w => w < 1); for (const w of waves) { x.globalAlpha = 1 - w; x.strokeStyle = coreCol; x.lineWidth = 6 * (1 - w); x.beginPath(); x.arc(CW / 2, CH / 2, R * (.5 + w * 1.6), 0, TAU); x.stroke(); }
   let n = 0; for (const p of parts) { p.l -= dt; if (p.l <= 0) continue; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .96; p.vy *= .96; dot(x, p.x, p.y, p.r, p.c, p.l / p.m); parts[n++] = p; } parts.length = n;
   n = 0; x.textAlign = 'center'; for (const f of floats) { f.l -= dt * 1.1; if (f.l <= 0) continue; f.y -= dt * 60; x.globalAlpha = Math.min(1, f.l * 1.6); x.font = `700 ${f.crit ? 30 : 19}px "Saira Extra Condensed","Saira",sans-serif`; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,.55)'; x.strokeText(f.text, f.x, f.y); x.fillStyle = f.crit ? coreCol2 : '#fff'; x.fillText(f.text, f.x, f.y); floats[n++] = f; } floats.length = n; x.globalAlpha = 1;
