@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Elemental Universe</title>
+<meta name="claude:search" content="Elemental Universe ist ein deutsches Incremental-Clicker-Spiel (Idle Game). Man klickt auf einen kosmischen Kern, erzeugt Urenergie, baut Bereiche von Teilchen bis Galaxien aus und sammelt 312 Relikte. Dazu kommen Skilltrees, Bank, Haustier, Expeditionen, Wiedergeburt, Prestige, Aufstieg und eigene Universen. Dunkles Weltraum-Design mit animiertem Kern, Sternen und Nebeln.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06191d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@500;700&family=Saira:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="home">
+<canvas id="bg" aria-hidden="true"></canvas>
+<header id="top"></header>
+<nav id="nav" aria-label="Hauptmenü"></nav>
+<section id="core" aria-label="Kosmischer Kern">
+  <button id="corebtn" aria-label="Kern anklicken und Urenergie erzeugen"><canvas id="coregl"></canvas><canvas id="coreplant"></canvas><canvas id="corecv"></canvas><i id="ring"></i></button>
+  <div id="coreinfo"></div>
+</section>
+<main id="page" tabindex="-1"><p class="boot">Das Universum wird geladen …</p></main>
+<div id="comet"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="sparks" aria-hidden="true"></div>
+<div id="fx" hidden></div>
+<dialog id="dlg"></dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
