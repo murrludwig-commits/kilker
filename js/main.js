@@ -4,10 +4,11 @@ import * as G from './engine.js';
 import * as SV from './save.js';
 import * as C from './ui/cosmos.js';
 import * as FX from './ui/fx.js';
-import { ui, PAGES, NAV, top, topKey, nav, coreInfo, coreKey, relicInfo, oddsHtml } from './ui/pages.js';
+import * as SFX from './ui/sfx.js';
+import { ui, PAGES, NAV, top, topKey, nav, coreInfo, coreKey, lawChoice, relicInfo, oddsHtml } from './ui/pages.js';
 import { $, View, toast, dialog, esc } from './ui/core.js';
 import { DEPTS } from './data/departments.js';
-import { MACHINES, CHAINS, UPGRADES } from './data/upgrades.js';
+import { LAWS, MACHINES, CHAINS, UPGRADES } from './data/upgrades.js';
 import { RELICS } from './data/relics.js';
 import { SECRETS } from './data/goals.js';
 import { universe } from './data/universes.js';
@@ -16,7 +17,7 @@ import { describe } from './data/effects.js';
 const vTop = new View($('#top')), vNav = new View($('#nav')), vCore = new View($('#coreinfo')), vPage = new View($('#page'));
 let ready = false, palU = 0;
 
-function applySettings() { const s = G.S.set; fmtCfg.mode = s.num; C.setQuality(s.q); }
+function applySettings() { const s = G.S.set; fmtCfg.mode = s.num; C.setQuality(s.q); SFX.cfg.on = s.snd; }
 function applyUniverse() { // Atmosphäre des aktuellen Universums
   if (palU === G.S.u) return; palU = G.S.u;
   const p = universe(palU).pal, r = document.documentElement.style;
@@ -41,7 +42,9 @@ function go(p) {
 }
 const ask = (title, html, yes, f, bad) => (G.S.set.confirm || bad ? dialog(title, html, [['Abbrechen', null], [yes, f, bad ? 'bad' : 'hot']]) : f());
 
-const reset = (kind, f, text) => FX.sequence(kind, universe(G.S.u).pal, () => { f(); G.recalc(); draw(); }, text);
+let wantLaw = false;
+const showLaws = () => { if (G.S.offer.length) dialog('Ein neues Naturgesetz', lawChoice(), [['Später', null]]); };
+const reset = (kind, f, text) => { SFX.play('reset'); FX.sequence(kind, universe(G.S.u).pal, () => { f(); G.recalc(); draw(); wantLaw = true; }, text); };
 
 // ───────── Aktionen (data-a="name|arg|arg")
 let titleHits = 0;
@@ -62,6 +65,8 @@ const A = {
   ascend: () => G.canAscend() && ask('Aufsteigen?', `<p>Der gesamte Fortschritt dieses Durchlaufs, alle Prestiges und der Prestigebaum werden zurückgesetzt. Du erhältst ${G.apGain()} Aufstiegssterne.</p>`, 'Aufsteigen', () => reset('ascend', () => G.ascend(), () => [G.ascIn() ? `Aufstieg ${G.S.asc}` : universe(G.S.u).name, G.ascIn() ? 'Die Basisproduktion steigt um das Millionenfache' : `Universum ${G.S.u} beginnt`])),
   node: (k, id) => { ui.node[k] = id; }, nbuy: (k, id) => { const r = G.buyNode(k, id); if (r) C.burst(20); return r; }, uni: u => { if (+u <= G.S.u) ui.uni = +u; }, um: (u, i) => G.buyUm(+u, +i, G.S.set.amt), tech: (u, i) => G.buyTech(+u, +i),
   ch: (u, i) => ask('Herausforderung beginnen?', `<p>${universe(+u).challenges[i][1]}. Dein aktueller Durchlauf beginnt von vorn, ohne Belohnung.</p>`, 'Beginnen', () => { SV.backup('Vor Herausforderung'); G.startCh(+u, +i); redraw(); }), chstop: () => ask('Herausforderung abbrechen?', '<p>Dein Durchlauf beginnt danach von vorn.</p>', 'Abbrechen und neu beginnen', () => { G.stopCh(); redraw(); }),
+  laws: showLaws, lawre: () => { if (G.rerollLaws()) { SFX.play('miss'); showLaws(); } }, law: id => { if (G.pickLaw(+id)) { $('#dlg').close(); toast(`${LAWS[id].name}: ${LAWS[id].text}`, 'gold'); C.burst(90); SFX.play('law'); } },
+  quest: () => { const s = G.step(); if (!s) return; if (!s.done) return go(s.page); const r = G.claimStep(); SFX.play('goal'); C.burst(50); toast('Ziel erreicht: ' + s.text, 'gold'); gift(r?.gift); },
   mech: v => G.mechAct(+v), ab: id => G.useAbility(+id),
   set: (k, v) => { G.S.set[k] = isNaN(v) ? v : +v; applySettings(); vTop.key = vCore.key = null; redraw(); },
   save: () => { toast(SV.save() ? 'Gespeichert' : 'Speichern fehlgeschlagen, bitte exportieren'); SV.cloudSave(); }, bak: () => { toast(SV.backup('Von Hand') ? 'Backup angelegt' : 'Backup fehlgeschlagen'); },
@@ -71,14 +76,16 @@ const A = {
   cup: async () => toast(await SV.cloudSave() ? 'In der Cloud gesichert' : 'Cloud nicht erreichbar'), cdown: async () => { const o = await SV.cloudLoad(); o ? ask('Cloud-Stand laden?', `<p>Stand vom ${new Date(o.at).toLocaleString('de-DE')} mit ${time(o.play)} Spielzeit. Dein lokaler Stand wird vorher gesichert.</p>`, 'Laden', () => adopt(o, 'Vor Cloud-Laden'), true) : toast('Kein Cloud-Stand gefunden'); },
   wipe: () => ask('Spielstand wirklich löschen?', '<p>Du beginnst ganz von vorn. Ein Backup bleibt unter Einstellungen erhalten.</p>', 'Löschen', () => { SV.backup('Vor dem Löschen'); G.setState(G.fresh()); SV.save(); refresh(); go('home'); }, true),
 };
+const gift = r => { for (const f of (r?.list || []).slice(0, 3)) FX.relicCard(RELICS[f.id]); if (r) SFX.play('relic', 4); };
 function adopt(o, label) { SV.adopt(o, label); refresh(); toast('Spielstand geladen'); }
-function refresh() { palU = 0; ui.uni = 0; ui.dept = 1; ui.pull = null; applySettings(); vTop.key = vCore.key = null; last = Date.now(); redraw(); }
+function refresh() { palU = 0; ui.uni = 0; ui.dept = 1; ui.pull = null; wantLaw = G.S.offer.length > 0; clearOrb(); applySettings(); vTop.key = vCore.key = null; last = Date.now(); redraw(); }
 const FEEL = new Set(['buy', 'up', 'du', 'mgr', 'rs', 'mc', 'um', 'tech', 'nbuy', 'autou', 'draw', 'evo', 'claim', 'fuse', 'chain']); // Käufe mit sichtbarer Rückmeldung
 function act(str, el) {
   const [n, ...a] = str.split('|'), feel = FEEL.has(n) && el?.isConnected, box = feel && el.getBoundingClientRect(), o = n === 'buy' ? G.msCount(G.S.own[+a[0]][+a[1]]) : 0, v = A[n]?.(...a); G.recalc(); draw();
   if (!feel || v === false || v === 0) return;
+  if (n !== 'draw') SFX.play('buy'); else SFX.play('relic', ui.pull?.list[0] ? RELICS[ui.pull.list[0].id].r : 0);
   FX.buyFx(box, typeof v === 'number' ? '+' + fmtInt(v) : ''); C.attract(box.left + box.width / 2, box.top + box.height / 2, 5);
-  if (n === 'buy' && G.msCount(G.S.own[+a[0]][+a[1]]) > o) { const row = document.querySelector(`[data-a="${str}"]`)?.closest('.prod'); row?.animate?.([{ filter: 'brightness(2.4)' }, { filter: 'none' }], 700); C.burst(24); }
+  if (n === 'buy' && G.msCount(G.S.own[+a[0]][+a[1]]) > o) { const row = document.querySelector(`[data-a="${str}"]`)?.closest('.prod'); row?.animate?.([{ filter: 'brightness(2.4)' }, { filter: 'none' }], 700); C.burst(24); SFX.play('mile'); }
 }
 
 let hold = 0, held = false;
@@ -106,7 +113,7 @@ document.addEventListener('input', e => { if (e.target.id === 'mech') G.mechAct(
 
 // ───────── Kern: Pointer-Ereignisse, damit mehrere Finger zählen
 const core = $('#corebtn');
-function tap(x, y) { if (!ready) return; const r = G.click(); C.hit(x, y, G.S.set.float && !r.v.zero ? '+' + fmt(r.v) : '', r.crit); vTop.update(); }
+function tap(x, y) { if (!ready) return; const r = G.click(); C.hit(x, y, G.S.set.float && !r.v.zero ? '+' + fmt(r.v) : '', r.crit); SFX.play(r.crit ? 'crit' : 'tap', G.heat.v / 100); vTop.update(); }
 core.addEventListener('pointerdown', e => { if (e.button) return; const b = core.getBoundingClientRect(); tap(e.clientX - b.left, e.clientY - b.top); });
 core.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); tap(); } });
 
@@ -114,10 +121,11 @@ const seenUnl = new Set(); // große Karte nur beim ersten Mal je Sitzung
 // ───────── Meldungen aus der Spiellogik
 G.on((type, d) => {
   switch (type) {
-    case 'unlock': if (ready) { G.S.prT > 5 && G.S.ct.pr === 0 || !seenUnl.has(d.id) ? FX.unlockCard(d) : toast('Offen: ' + d.name); seenUnl.add(d.id); C.burst(50); } break;
+    case 'unlock': if (ready) { G.S.prT > 5 && G.S.ct.pr === 0 || !seenUnl.has(d.id) ? FX.unlockCard(d) : toast('Offen: ' + d.name); seenUnl.add(d.id); C.burst(50); SFX.play('open'); } break;
     case 'ach': toast('Erfolg: ' + d.name); break;
     case 'combo': toast(`Kombination entdeckt: ${d.name}, ${describe(d.fx, false)}`, 'gold'); break;
     case 'secret': toast('Geheimnis entdeckt: ' + SECRETS[d].name, 'gold'); C.burst(120); break;
+    case 'eks': toast(`Ekstase! ${d} Sekunden vierfache Produktion`, 'gold'); C.burst(200); SFX.play('eks'); break;
     case 'relic': FX.relicCard(d); break;
     case 'challenge': toast('Herausforderung bestanden: ' + universe(d.u).challenges[d.i][0], 'gold'); C.burst(120); break;
     case 'melt': toast('Kernschmelze! Produktion für 60 Sekunden gedrosselt', 'bad'); break;
@@ -138,6 +146,29 @@ function showComet(c) {
   box.append(b);
 }
 
+// ───────── Kernfunken: erscheinen um den Kern, Serien werden wertvoller
+let orbEl = null, orbWait = 8, orbSeen = false;
+function clearOrb() { orbEl?.remove(); orbEl = null; }
+function orbs(dt) {
+  if (orbEl) { if ((orbEl.left -= dt) <= 0) { clearOrb(); if (G.heat.streak > 1) { SFX.play('miss'); toast(`Serie von ${G.heat.streak} beendet`); } G.missOrb(); } return; }
+  if (!core.offsetParent || $('#dlg').open || FX.playing() || (orbWait -= dt) > 0) return;
+  orbWait = (6 + Math.random() * 7) / (1 + G.g('orb'));
+  const b = document.createElement('button'), a = Math.random() * 6.283, r = Math.min(core.offsetWidth, core.offsetHeight) * .4; b.className = 'orb'; b.setAttribute('aria-label', 'Kernfunken fangen'); b.innerHTML = '<i></i>';
+  b.style.left = core.offsetLeft + core.offsetWidth / 2 + Math.cos(a) * r + 'px'; b.style.top = core.offsetTop + core.offsetHeight / 2 + Math.sin(a) * r + 'px';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); take(); }); b.onclick = take; orbEl = b; b.left = 5; $('#core').append(b);
+  if (!orbSeen && !G.S.ct.orb) { orbSeen = true; toast('Ein Kernfunke! Tippe ihn an, bevor er verglüht', 'gold'); }
+}
+function take() {
+  if (!orbEl) return; const box = orbEl.getBoundingClientRect(); clearOrb(); const r = G.catchOrb();
+  FX.buyFx(box, `+${fmt(r.v)}`); C.attract(box.left + 32, box.top + 32, 10); SFX.play('orb', r.streak);
+  if (r.streak > 1) toast(`Serie ${r.streak}${r.jackpot ? ': ein Relikt als Bonus' : r.streak < 10 ? `, bei 10 gibt es ein Relikt` : ''}`, r.jackpot ? 'gold' : ''); gift(r.jackpot);
+}
+let ringV = -1;
+function ring() { // füllt sich mit der Kombo, läuft in der Ekstase ab
+  const e = G.S.buffs.find(b => b.name === 'Ekstase'), v = Math.round(e ? (e.end - G.S.t) / e.dur * 200 : G.heat.v * 2); if (v !== ringV) { ringV = v; core.style.setProperty('--v', v / 200); }
+  document.body.classList.toggle('eks', !!e);
+}
+
 // ───────── Spielschleife
 let last = Date.now(), uiT = 0, saveT = 0, bakT = 0, cloudT = 0, idle = 0;
 function away(sec) {
@@ -154,6 +185,7 @@ function loop() {
   if ((bakT += dt) >= 3600) { bakT = 0; SV.backup('Stündlich'); }
   if ((cloudT += dt) >= 120) { cloudT = 0; SV.cloudSave(); }
   if (document.hidden) return;
+  orbs(dt); ring(); if (wantLaw && !FX.playing() && !$('#dlg').open) { wantLaw = false; showLaws(); }
   const nd = $('#needle'); if (nd) nd.style.left = G.resoPos() * 100 + '%';
   if ((uiT += dt) >= .2) { uiT = 0; draw(); } else vTop.update();
 }
@@ -164,10 +196,10 @@ async function start() {
   C.init($('#bg'), $('#corecv'));
   const r = await SV.load(); applySettings();
   const gap = r.found ? (Date.now() - G.S.last) / 1000 : 0;
-  last = Date.now(); G.recalc(); applyUniverse(); draw(); ready = true;
+  last = Date.now(); G.recalc(); applyUniverse(); draw(); ready = true; wantLaw = G.S.offer.length > 0;
   if (gap > 10) away(gap);
   if (r.damaged) toast(r.found ? 'Ein beschädigter Stand wurde durch eine Sicherung ersetzt' : 'Der Spielstand war beschädigt und keine Sicherung lesbar', 'bad');
-  if (!r.found) dialog('Elemental Universe', '<p>Am Anfang ist nur ein Funke. Klicke ihn an, sammle Urenergie und baue unter Produktion deinen ersten Vakuumfunken.</p><p>Stelle früh einen Manager ein: Nur automatisierte Bereiche arbeiten weiter, wenn du das Spiel schließt.</p>', [['Funken entzünden', null, 'hot']]);
+  if (!r.found) dialog('Elemental Universe', '<p>Am Anfang ist nur ein Funke. Klicke ihn schnell an, bis der Ring voll ist: Dann beginnt die Ekstase. Fange die Kernfunken, die um ihn erscheinen.</p><p>Die Chronik unter dem Kern zeigt dir immer das nächste Ziel.</p><p>Stelle früh einen Manager ein: Nur automatisierte Bereiche arbeiten weiter, wenn du das Spiel schließt.</p>', [['Funken entzünden', null, 'hot']]);
   SV.guardTabs(() => dialog('In einem anderen Tab geöffnet', '<p>Damit kein Fortschritt verloren geht, läuft das Spiel nur im zuletzt geöffneten Tab.</p>', [['Hier weiterspielen', () => location.reload(), 'hot']]));
   setInterval(loop, 100);
   SV.save();

@@ -15,7 +15,7 @@ export const researchCost = (n, lvl) => 1 + n.i * 1.55 + (n.i > 5 ? (n.i - 5) * 
 const N = (id, name, fx, cost, max, x, y, req = [], inc = 1.6) => ({ id, name, fx, cost, max, x, y, req, inc });
 export const REBIRTH_TREE = [
   N('r0', 'Erwachen', 'all*3', 1, 3, 3, 0),
-  N('r1', 'Frische Funken', 'click*5', 1, 3, 1, 1, ['r0']), N('r2', 'Zwillingsseele', 'bulk=1', 3, 4, 3, 1, ['r0'], 1.8), N('r3', 'Erinnerung', 'd15*2', 2, 4, 5, 1, ['r0']),
+  N('r1', 'Frische Funken', 'click*5', 1, 3, 1, 1, ['r0']), N('r2', 'Zwillingsseele', 'bulk=2', 3, 4, 3, 1, ['r0'], 1.8), N('r3', 'Erinnerung', 'd15*2', 2, 4, 5, 1, ['r0']),
   N('r4', 'Schneller Start', 'start=2', 2, 5, 0, 2, ['r1']), N('r5', 'Sturmklick', 'cps=0.02', 4, 5, 1.5, 2, ['r1']), N('r6', 'Seelenernte', 'seed+0.25', 4, 5, 3, 2, ['r2']), N('r7', 'Staubgedächtnis', 'd16*2', 4, 4, 4.5, 2, ['r3']), N('r8', 'Lehrjahre', 'rcost*2', 4, 5, 6, 2, ['r3']),
   N('r9', 'Sparsamkeit', 'cost*4', 6, 5, 0, 3, ['r4']), N('r10', 'Kritische Seele', 'crit=0.02 critx=5', 8, 5, 1.5, 3, ['r5']), N('r11', 'Seelenschwarm', 'bulk=5', 15, 5, 3, 3, ['r6'], 1.7), N('r12', 'Glücksseele', 'luck+0.1', 10, 5, 4.5, 3, ['r7']), N('r13', 'Kernwissen', 'd7*2 d8*2', 8, 5, 6, 3, ['r8']),
   N('r14', 'Energieseele', 'all*5', 12, 6, 0, 4, ['r9']), N('r15', 'Auto-Wiedergeburt', 'autorb=1', 25, 1, 1.5, 4, ['r10']), N('r16', 'Starke Wiedergeburt', 'rbp+0.5', 20, 6, 3, 4, ['r11']), N('r17', 'Schlaflos', 'off+0.25 offh=2', 15, 5, 4.5, 4, ['r12']), N('r18', 'Maschinenseele', 'fus+0.3', 15, 6, 6, 4, ['r13']),

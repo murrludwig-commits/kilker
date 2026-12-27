@@ -33,3 +33,6 @@ Neue Inhalte brauchen meist nur eine Zeile in `js/data/`. Boni nutzen eine klein
 ## Speichern
 
 Der Stand liegt im Browser (localStorage, gespiegelt in IndexedDB) mit Prüfsumme und sechs rotierenden Backups. Die Cloud-Speicherung nutzt die private Datenbank eines Claude-Artifacts und ist nur dort verfügbar. Auf eigenem Hosting überträgt man Stände per Export und Import.
+
+## Spieltempo prüfen
+`node tests/casual.mjs 180` spielt 180 Minuten als Gelegenheitsspieler und listet die Pausen zwischen Ereignissen, `node tests/sim.js` spielt nahezu perfekt.

@@ -32,6 +32,7 @@ while (G.S.t < H * 3600) {
   else if (G.canAscend()) { G.ascend(); lastRb = G.S.t; }
   else if (G.canPrestige() && !(G.S.pr >= G.ascNeedPr())) { G.prestige(); lastRb = G.S.t; }
   if (G.S.t !== lastRb) { const n = G.rbGain(), w = G.S.t - lastRb; if (n && (n >= G.bulk() && w > 120 || n >= G.S.rb * .3 && w > 600 || w > 1800)) { if (G.S.ct.rb < 6) log('WG +' + n, G.seedGain().num()); G.rebirth(); lastRb = G.S.t; } }
+  if (G.S.offer.length) G.pickLaw(G.S.offer[0]); G.claimStep();
   if (G.S.t > mark) { mark += H * 3600 / 40; if (!quiet) log('…', 'sp', G.S.seeds.toString().slice(0,4)+G.S.seeds.toString().slice(-3), 'P=' + G.prodE.toFixed(1), 'spd', G.speed.toFixed(2), 'ach', Object.keys(G.S.ach).length, 'rel', G.relDistinct(), 'fp', G.S.tot[15].log10().toFixed(1), 'kern', G.S.res[8].log10().toFixed(1), 'uc', G.ucOf(G.S.u).log10().toFixed(1), 'all', G.breakdown('all').slice(0, 5).map(x => x[0].slice(0, 6) + x[1].toFixed(0)).join(' ')); }
 }
 if (cal.length) console.log(cal.join(' '));

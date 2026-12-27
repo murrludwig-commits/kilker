@@ -40,7 +40,7 @@ test('Wiedergeburt: +1 % und richtige Behalte-Regeln', () => {
 });
 test('mehrere Wiedergeburten gleichzeitig durch den Baum', () => {
   reset(s => give(s, 1, 16)); assert.equal(G.rbGain(), 1);
-  reset(s => { give(s, 1, 16); s.rt = { r0: 1, r2: 3 }; }); assert.equal(G.rbGain(), 4);
+  reset(s => { give(s, 1, 16); s.rt = { r0: 1, r2: 3 }; }); assert.equal(G.rbGain(), 7);
 });
 test('Prestige: Belohnungsstufen und vollständiger Reset', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(n => Math.round(10 ** G.prBase(n))), [2, 15, 100, 15000, 1e6, 1e9]);
@@ -84,7 +84,7 @@ test('Speichern, Laden, Beschädigung, Export', async () => {
   assert.ok(SV.save()); reset(); assert.ok((await SV.load()).found);
   assert.equal(G.S.res[1].log10().toFixed(3), '4321.500'); assert.equal(G.S.own[1][2], 7); assert.deepEqual(G.S.mgr[3], { l: 2, s: 1 }); assert.equal(G.S.set.amt, 'max'); assert.ok(G.S.uc[1] instanceof D);
   const x = SV.exportText(); assert.equal(SV.peek(JSON.stringify(SV.readText(x))).play, 0); assert.equal(SV.readText(x.slice(0, -40)), null); assert.equal(SV.readText('Unsinn'), null);
-  SV.backup('Test'); mem.set('eu.save', mem.get('eu.save').replace('4', '5')); reset();
+  SV.backup('Test'); { const w = JSON.parse(mem.get('eu.save')); w.data = w.data.replace('4', '5'); mem.set('eu.save', JSON.stringify(w)); } reset();
   const r = await SV.load(); assert.ok(r.found && r.damaged); assert.equal(G.S.own[1][2], 7, 'Backup springt ein');
   for (let i = 0; i < 12; i++) SV.backup('n' + i); assert.ok(SV.backups().length <= 6);
   const old = JSON.parse(JSON.stringify(G.S)); delete old.chn; delete old.set.q; const v = SV.revive(JSON.stringify(old)); assert.equal(v.chn.length, 12); assert.equal(v.set.q, 2, 'ältere Stände werden ergänzt');
@@ -92,4 +92,20 @@ test('Speichern, Laden, Beschädigung, Export', async () => {
 test('alle 26 Abteilungen haben erfüllbare, beschriftete Bedingungen', () => {
   assert.equal(DEPTS.length, 26); reset();
   for (const d of DEPTS) { assert.equal(d.prods.length, 5); for (const c of d.need) { assert.equal(typeof G.condOk(c), 'boolean'); assert.ok(!/undefined/.test(G.condText(c))); } }
+});
+
+test('Naturgesetze: Angebot, Wahl, Wirkung, Speichern', async () => {
+  reset(s => { give(s, 1, 10); s.own[1][0] = 5; }); assert.ok(G.rbGain() > 0); G.rebirth(); assert.equal(G.S.offer.length, 3); assert.equal(G.S.law, -1);
+  const old = [...G.S.offer]; assert.ok(G.rerollLaws()); assert.ok(!G.rerollLaws()); assert.equal(G.S.offer.length, 3); assert.notDeepEqual(G.S.offer, old); assert.ok(!G.pickLaw(99));
+  G.S.offer = [0, 1, 7]; G.S.own[1][0] = 50; G.recalc(); const before = G.prodE; assert.ok(G.pickLaw(7)); assert.ok(G.prodE > before); assert.equal(G.S.offer.length, 0);
+  assert.ok(SV.save()); reset(); await SV.load(); assert.equal(G.S.law, 7); assert.equal(G.S.laws[7], 1);
+});
+test('Ekstase, Kernfunken und Chronik', () => {
+  reset(s => { s.own[1][0] = 10; }); G.heat.v = 0; G.heat.lock = 0; for (let i = 0; i < 80; i++) G.click(); assert.equal(G.S.ct.eks, 1); assert.ok(G.S.buffs.some(b => b.name === 'Ekstase'));
+  G.missOrb(); let r; for (let i = 0; i < 10; i++) r = G.catchOrb(); assert.equal(r.streak, 10); assert.equal(r.jackpot.list.length, 1); G.missOrb(); assert.equal(G.catchOrb().streak, 1);
+  reset(); assert.equal(G.claimStep(), null); for (let i = 0; i < 10; i++) G.click(); assert.ok(G.step().done); assert.ok(G.claimStep()); assert.equal(G.S.step, 1);
+});
+test('Mehrere Wiedergeburten auf einmal', () => {
+  reset(s => give(s, 1, 14)); assert.equal(G.rbGain(), 1); assert.ok(G.rbWaiting() > 10);
+  reset(s => { give(s, 1, 14); s.rt = { r0: 1, r2: 4 }; }); assert.equal(G.rbGain(), 9); G.rebirth(); assert.equal(G.S.rb, 9);
 });
