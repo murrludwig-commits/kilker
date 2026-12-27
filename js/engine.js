@@ -577,7 +577,7 @@ function checkAch() {
 }
 
 // ───────── Resets
-export const RB0 = 9;
+export const RB0 = 5; // erste Wiedergeburt: 100.000 Urenergie
 // Eine Wiedergeburt hat einen Preis (log10 Urenergie). Alle bezahlbaren gibt es sofort, ohne Obergrenze.
 // Der Preis richtet sich nach dem Bestand beim letzten Reset. Der Seelenstrom hebt ihn im Durchlauf erst ab dem Hundertfachen an,
 // sonst würde das Gutschreiben die übrigen möglichen Wiedergeburten sofort auffressen.
