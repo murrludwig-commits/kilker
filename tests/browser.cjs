@@ -19,7 +19,6 @@ const boost = () => { const { G, go } = EU, s = G.fresh(), D = s.res[0].construc
       for (let i = 0; i < 14; i++) touch ? await p.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2) : await p.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
       ok(await p.evaluate(() => EU.G.S.ct.click) === 14, `${n}: 14 Berührungen zählen genau 14 Klicks`);
       await p.waitForSelector('.orb', { timeout: 15000 }); if (out) await p.screenshot({ path: `${out}/${n}-orb.png` }); { const o = await (await p.$('.orb')).boundingBox(); touch ? await p.touchscreen.tap(o.x + 32, o.y + 32) : await p.mouse.click(o.x + 32, o.y + 32); } ok(await p.evaluate(() => EU.G.S.ct.orb) === 1, `${n}: Kernfunke gefangen, zählt einmal`);
-      await p.click('.quest'); ok(await p.evaluate(() => EU.G.S.step) === 1, `${n}: Chronikziel abgeholt`);
       await p.click('#nav [data-a="grp|build"]'); await p.click('[data-a="buy|1|0"]'); ok(await p.evaluate(() => EU.G.S.own[1][0]) === 1, `${n}: erste Anlage gekauft`);
       await p.waitForTimeout(1300); ok(await p.evaluate(() => EU.G.prodE > -5), `${n}: passive Produktion läuft`);
       await p.evaluate(() => EU.SV.save()); await p.reload(); await p.waitForFunction(() => self.EU?.G.S.own[1][0] === 1); ok(true, `${n}: Spielstand nach Neuladen vorhanden`);

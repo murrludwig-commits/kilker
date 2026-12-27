@@ -96,13 +96,12 @@ test('Naturgesetze: Angebot, Wahl, Wirkung, Speichern', async () => {
   G.S.offer = [0, 1, 7]; G.S.own[1][0] = 50; G.recalc(); const before = G.prodE; assert.ok(G.pickLaw(7)); assert.ok(G.prodE > before); assert.equal(G.S.offer.length, 0);
   assert.ok(SV.save()); reset(); await SV.load(); assert.equal(G.S.law, 7); assert.equal(G.S.laws[7], 1);
 });
-test('Ekstase, Kernfunken und Chronik', () => {
+test('Ekstase und Kernfunken', () => {
   reset(s => { s.own[1][0] = 10; }); G.heat.v = 0; G.heat.lock = 0; for (let i = 0; i < 80; i++) G.click(); assert.equal(G.S.ct.eks, 1); assert.ok(G.S.buffs.some(b => b.name === 'Ekstase'));
   G.missOrb(); let r; for (let i = 0; i < 10; i++) r = G.catchOrb(); assert.equal(r.streak, 10); assert.equal(r.jackpot.list.length, 1); G.missOrb(); assert.equal(G.catchOrb().streak, 1);
-  reset(); assert.equal(G.claimStep(), null); for (let i = 0; i < 10; i++) G.click(); assert.ok(G.step().done); assert.ok(G.claimStep()); assert.equal(G.S.step, 1);
 });
 test('Wiedergeburten: Kontostand geteilt durch Preis, ohne Obergrenze', () => {
-  const l = Math.log10; reset(s => give(s, 1, 5 + l(8))); assert.equal(G.rbGain(), 8); G.rebirth(); assert.equal(G.S.rb, 8); assert.ok(G.rbPrice() > 5);
+  const l = Math.log10; reset(s => give(s, 1, 5 + l(8))); assert.equal(G.rbGain(), 8); G.rebirth(); assert.equal(G.S.rb, 8); assert.equal(G.rbPrice(), 5, 'der Preis bleibt gleich');
   reset(s => give(s, 1, 5 + l(7.9))); assert.equal(G.rbGain(), 7);
   reset(s => give(s, 1, 10)); assert.equal(G.rbGain(), 1e5); G.S.res[1] = D.log(6); assert.equal(G.rbGain(), 10, 'ausgegebene Energie zählt nicht');
   reset(s => { s.res[1] = D.log(12); }); assert.equal(G.rbGain(), 0, 'Startenergie zählt nicht');
@@ -139,4 +138,9 @@ test('Alte Stände mit Missionen: Bonus und Erfolge bleiben, die Missionen versc
   const s = reset(s => { s.msn = { n: 40, next: 43, slots: [{ i: 40, kind: 'buy', goal: 5, base: 0 }] }; s.ach = { msn0: 1, msn1: 1, buy0: 1 }; });
   assert.deepEqual(s.msn, { n: 40 }); assert.deepEqual(Object.keys(s.ach).sort(), ['buy0', 'orb0', 'orb1']);
   assert.ok(![...DEPTS].some(d => d.need.some(c => c[0] === 'msn')));
+});
+test('Eine Wiedergeburt kostet immer 100.000, egal wie viele man schon hat', () => {
+  const s = reset(s => { s.rb = s.rbs = s.rbt = 5e8; s.ct.rb = 5e8; give(s, 1, Math.log10(164e9)); });
+  assert.equal(G.rbPrice(), 5); assert.equal(G.rbGain(), 1640000);
+  G.S.res[1] = G.S.tot[1] = D.log(30); assert.ok(Math.abs(Math.log10(G.rbGain()) - 25) < 1e-6, 'auch große Mengen genau Kontostand durch Preis');
 });

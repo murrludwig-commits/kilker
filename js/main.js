@@ -66,7 +66,6 @@ const A = {
   node: (k, id) => { ui.node[k] = id; }, nbuy: (k, id) => { const r = G.buyNode(k, id); if (r) C.burst(20); return r; }, uni: u => { if (+u <= G.S.u) ui.uni = +u; }, um: (u, i) => G.buyUm(+u, +i, G.S.set.amt), tech: (u, i) => G.buyTech(+u, +i),
   ch: (u, i) => ask('Herausforderung beginnen?', `<p>${universe(+u).challenges[i][1]}. Dein aktueller Durchlauf beginnt von vorn, ohne Belohnung.</p>`, 'Beginnen', () => { SV.backup('Vor Herausforderung'); G.startCh(+u, +i); redraw(); }), chstop: () => ask('Herausforderung abbrechen?', '<p>Dein Durchlauf beginnt danach von vorn.</p>', 'Abbrechen und neu beginnen', () => { G.stopCh(); redraw(); }),
   laws: showLaws, lawre: () => { if (G.rerollLaws()) { SFX.play('miss'); showLaws(); } }, law: id => { if (G.pickLaw(+id)) { $('#dlg').close(); toast(`${LAWS[id].name}: ${LAWS[id].text}`, 'gold'); C.burst(90); SFX.play('law'); } },
-  quest: () => { const s = G.step(); if (!s) return; if (!s.done) return go(s.page); const r = G.claimStep(); SFX.play('goal'); C.burst(50); toast('Ziel erreicht: ' + s.text, 'gold'); gift(r?.gift); },
   mech: v => G.mechAct(+v), ab: id => G.useAbility(+id),
   set: (k, v) => { G.S.set[k] = isNaN(v) ? v : +v; applySettings(); vTop.key = vCore.key = null; redraw(); },
   save: () => { toast(SV.save() ? 'Gespeichert' : 'Speichern fehlgeschlagen, bitte exportieren'); SV.cloudSave(); }, bak: () => { toast(SV.backup('Von Hand') ? 'Backup angelegt' : 'Backup fehlgeschlagen'); },
@@ -199,7 +198,7 @@ async function start() {
   last = Date.now(); G.recalc(); applyUniverse(); draw(); ready = true; wantLaw = G.S.offer.length > 0;
   if (gap > 10) away(gap);
   if (r.damaged) toast(r.found ? 'Ein beschädigter Stand wurde durch eine Sicherung ersetzt' : 'Der Spielstand war beschädigt und keine Sicherung lesbar', 'bad');
-  if (!r.found) dialog('Elemental Universe', '<p>Am Anfang ist nur ein Funke. Klicke ihn schnell an, bis der Ring voll ist: Dann beginnt die Ekstase. Fange die Kernfunken, die um ihn erscheinen.</p><p>Die Chronik unter dem Kern zeigt dir immer das nächste Ziel.</p><p>Stelle früh einen Manager ein: Nur automatisierte Bereiche arbeiten weiter, wenn du das Spiel schließt.</p>', [['Funken entzünden', null, 'hot']]);
+  if (!r.found) dialog('Elemental Universe', '<p>Am Anfang ist nur ein Funke. Klicke ihn schnell an, bis der Ring voll ist: Dann beginnt die Ekstase. Fange die Kernfunken, die um ihn erscheinen.</p><p>Stelle früh einen Manager ein: Nur automatisierte Bereiche arbeiten weiter, wenn du das Spiel schließt.</p>', [['Funken entzünden', null, 'hot']]);
   SV.guardTabs(() => dialog('In einem anderen Tab geöffnet', '<p>Damit kein Fortschritt verloren geht, läuft das Spiel nur im zuletzt geöffneten Tab.</p>', [['Hier weiterspielen', () => location.reload(), 'hot']]));
   setInterval(loop, 100);
   SV.save();

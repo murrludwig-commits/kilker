@@ -1,4 +1,4 @@
-// Erfolge, Geheimnisse, Chronik
+// Erfolge, Geheimnisse
 const rom = n => ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'][n];
 const series = [ // key, Name, Text mit #, Schwellen
   ['E', 'Energiebändiger', 'Erzeuge 10^# Urenergie in einem Durchlauf', [3, 6, 9, 12, 16, 22, 30, 40, 55, 75, 100, 150, 220, 350, 600, 1000]],
@@ -35,13 +35,3 @@ export const SECRETS = [
 
 export const UNIQUE_HINTS = ['Vollziehe dein erstes Prestige', 'Vollziehe 6 Prestiges', 'Steige zum ersten Mal auf', 'Bestehe alle Herausforderungen von Universum 1', 'Erreiche Universum 2', 'Bestehe 9 Herausforderungen', 'Entdecke 200 verschiedene Relikte', 'Vollziehe 1 Million Wiedergeburten', 'Erreiche Universum 6', 'Spiele 24 Stunden'];
 
-// Chronik: führt durchs Spiel. [Text, Bereich, Bedingung, Relikte als Geschenk]
-export const STEPS = [
-  ['Berühre den Funken 10 Mal', 'home', ['click', 10]], ['Baue deinen ersten Vakuumfunken', 'prod', ['buy', 1]], ['Baue 10 Anlagen: Volle Meilensteine verdoppeln den Ertrag', 'prod', ['buy', 10]], ['Fange 3 Kernfunken, die um den Kern erscheinen', 'home', ['orb', 3], 1],
-  ['Kaufe dein erstes Upgrade', 'up', ['up', 1]], ['Öffne die Teilchenproduktion', 'dept', ['unl', 2]], ['Klicke dich in Ekstase: fülle den Ring um den Kern', 'home', ['eks', 1], 1], ['Stelle einen Manager ein, dann läuft es auch offline', 'prod', ['mgr', 1]],
-  ['Öffne Materie und Atome', 'dept', ['open', 3]], ['Baue 60 Anlagen', 'prod', ['buy', 60], 2], ['Öffne die Forschung', 'dept', ['open', 15]], ['Erforsche 3 Stufen', 'rs', ['rs', 3]], ['Erreiche deine erste Wiedergeburt', 'rb', ['rb', 1], 5], ['Wähle ein Naturgesetz für diesen Durchlauf', 'rb', ['law', 1]], ['Öffne Elemente und Moleküle', 'dept', ['open', 4]], ['Ziehe 10 Relikte', 'relic', ['draw', 10], 3],
-  ['Entwickle eine Abteilung weiter', 'prod', ['evo', 1]], ['Öffne die Chemischen Prozesse', 'dept', ['open', 5]], ['Starte eine Produktionskette: 3 Chargen', 'mach', ['chain', 3], 3],
-  ['Öffne die Materialherstellung', 'dept', ['open', 6]], ['Erlebe 3 verschiedene Naturgesetze', 'rb', ['law', 3], 5], ['Öffne Maschinen und Fabriken', 'dept', ['open', 7]], ['Verschmelze 3 Maschinen', 'mach', ['fuse', 3]], ['Öffne die Automatisierungszentren', 'dept', ['open', 8], 5], ['Schalte einen Automaten frei', 'auto', ['auto', 1]],
-  ['Öffne Planeten und Monde', 'dept', ['open', 9]], ['Vollziehe 10 Wiedergeburten', 'rb', ['rb', 10], 10], ['Öffne Sterne und Sonnensysteme', 'dept', ['open', 10]], ['Prestige: Alles für den großen Sprung', 'pr', ['pr', 1], 20], ['Nutze die Mechanik deines Universums, baue 10 Universumsmaschinen', 'uni', ['um', 10]],
-  ['Öffne die Galaxien', 'dept', ['open', 11]], ['Öffne die Schwarzen Löcher', 'dept', ['open', 12], 10], ['Vollziehe 3 Prestiges', 'pr', ['pr', 3], 20], ['Bestehe eine Herausforderung', 'uni', ['ch', 1], 20], ['Erlebe 12 verschiedene Naturgesetze', 'rb', ['law', 12], 20], ['Vollziehe 6 Prestiges', 'pr', ['pr', 6], 30], ['Steige auf', 'asc', ['asc', 1], 50], ['Betritt Universum 2', 'asc', ['uni', 2], 100], ['Betritt Universum 3', 'asc', ['uni', 3], 100], ['Betritt Universum 7', 'asc', ['uni', 7], 100],
-];

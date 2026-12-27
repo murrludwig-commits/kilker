@@ -6,7 +6,7 @@ import { UPGRADES, COMBOS, CHAINS, MACHINES, M_VAL, RECIPES, ABILITIES, WEATHER,
 import { RESEARCH, R_NODES, researchCost, REBIRTH_TREE, PRESTIGE_TREE, ASC_TREE, RETIRED } from './data/trees.js';
 import { universe, UM_COST, UM_BASE, UM_GROW, techCost } from './data/universes.js';
 import { RELICS, RARITIES, BY_RARITY, SET_FX, CHESTS } from './data/relics.js';
-import { ACHS, STEPS } from './data/goals.js';
+import { ACHS } from './data/goals.js';
 const { DEPTS } = DP;
 const L2 = Math.log10(2), Z = () => new D(0, 0), arr = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 export const UP = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
@@ -24,7 +24,7 @@ export function fresh() {
     mc: arr(10, () => ({})), mb: arr(10, () => 0), rc: {}, cb: {}, chn: arr(12, () => ({ on: 0, b: 0, p: 0 })),
     auto: {}, msn: { n: 0 }, ach: {}, sec: {}, ab: {}, buffs: [],
     ct: { click: 0, buy: 0, up: 0, draw: 0, com: 0, chain: 0, rs: 0, fuse: 0, evo: 0, rb: 0, pr: 0, ch: 0, unl: 1, orb: 0, eks: 0 }, runClicks: 0, runT: 0, prT: 0,
-    rbf: 0, rbs: 0, law: -1, offer: [], reroll: 0, laws: {}, step: 0,
+    rbf: 0, rbs: 0, law: -1, offer: [], reroll: 0, laws: {},
     best: 0, life: Z(), hist: [],
     set: { num: 'suffix', q: 2, amt: 1, custom: 25, confirm: 1, float: 1, cloud: 1, snd: 1 },
   };
@@ -564,13 +564,11 @@ function checkAch() {
 
 // ───────── Resets
 export const RB0 = 5; // erste Wiedergeburt: 100.000 Urenergie
-// Eine Wiedergeburt hat einen Preis (log10 Urenergie). Alle bezahlbaren gibt es sofort, ohne Obergrenze.
-// Der Preis richtet sich nach allen in diesem Prestige erhaltenen Wiedergeburten beim letzten Reset, auch ausgegebenen. Der Seelenstrom hebt ihn im Durchlauf erst ab dem Hundertfachen an,
-// sonst würde das Gutschreiben die übrigen möglichen Wiedergeburten sofort auffressen.
-export const rbPrice = () => { const x = Math.log10(1 + Math.max(S.rbs, S.rbt / 100) / 100); return RB0 + 2 * x + x * x / 60 + x ** 3 / 8000 - g('rbc'); };
+// Fester Preis: Er steigt nie. Nur die Knoten mit „Wiedergeburtspreis geteilt durch“ senken ihn. Alle bezahlbaren gibt es sofort, ohne Obergrenze.
+export const rbPrice = () => RB0 - g('rbc');
 export const rbMoney = () => Math.min(S.res[1].log10(), L()); // Kontostand; geschenkte Startenergie zählt nicht
-// Bis 1 Milliarde auf einmal gilt genau Kontostand / Preis, darüber wächst die Menge langsamer (sonst sprengt sie später jede Zahl)
-const RB_SOFT = 9;
+// Bis 1 Quintillion (10^30) auf einmal gilt genau Kontostand / Preis, darüber wächst die Menge langsamer (sonst sprengt sie später jede Zahl)
+const RB_SOFT = 30;
 const rbRaw = () => { if (S.ch.act) return 0; const y = rbMoney() - rbPrice(); return 10 ** Math.min(290, y <= RB_SOFT ? y : RB_SOFT * Math.sqrt(1 + 2 * (y - RB_SOFT) / RB_SOFT)); };
 export const rbPaid = () => Math.floor(rbRaw() * (1 + 1e-9)); // so viele reicht das Geld
 export const rbMult = () => 10 ** g('rbn'); // Vervielfacher aus den Bäumen
@@ -596,14 +594,14 @@ export function rebirth(auto = false) {
   return true;
 }
 // Anforderungen (log10 Urenergie), mit tests/sim.js kalibriert
-const PR_REQ = [[22, 82, 112, 128, 144, 160, 178], [168, 210, 224, 234, 241, 248, 255, 262], [212, 268, 276, 282, 289, 296, 304, 312, 320]];
+const PR_REQ = [[22, 95, 140, 168, 192, 212, 232], [240, 280, 295, 306, 317, 328, 339, 350], [320, 385, 400, 411, 422, 433, 444, 455, 468]];
 // Kosmische Geduld: Anforderungen sinken mit der Zeit im aktuellen Prestige-Durchlauf, damit niemand feststeckt
 export const patience = () => 1 - Math.min(.3, Math.max(0, S.prT / 3600 - 2) * .015);
 const reqBase = n => {
   const t = PR_REQ[S.asc];
   if (t) return n < t.length ? t[n] : t[t.length - 1] + (n - t.length + 1) * 9;
   const u = S.u, a = S.asc - 3 * (u - 1);
-  return .97 * (200 + 15 * u + 16 * u * u + .12 * u ** 3 + (9 + 2 * u) * a + (n ? 50 + 4 * u + n * (6.5 + .4 * u) : 0));
+  return 325 + 105 * u + 3 * u * u + 22 * Math.max(0, u - 4) + (12 + u) * a + (n ? 62 + 3 * u + n * (6.5 + .4 * u) : 0);
 };
 export const prReq = (n = S.pr) => reqBase(n) * patience();
 export const rbEver = () => Math.max(S.rb, S.rbt); // in diesem Prestige erhalten, auch schon ausgegebene
@@ -675,10 +673,6 @@ export function catchOrb() { // Serien werden immer wertvoller, ein verpasster F
 }
 export const missOrb = () => { heat.streak = 0; };
 
-// Chronik
-const stepVal = ([k, a, b]) => (k === 'open' ? +!!S.unl[a] : k === 'mgr' ? S.mgr.filter(Boolean).length : k === 'law' ? Object.keys(S.laws).length : k === 'auto' ? Object.keys(S.auto).length : k === 'um' ? Object.values(S.um).flat().reduce((x, y) => x + y, 0) : metric(k));
-export const step = () => { const s = STEPS[S.step]; if (!s) return null; const c = s[2], goal = c[0] === 'open' ? 1 : c[1], v = stepVal(c); return { text: s[0], page: s[1], c, v, goal, gift: s[3] || 0, done: v >= goal, f: Math.min(1, c[0] === 'open' && v < goal ? Math.max(0, L()) / (DEPTS[c[1] - 1].need.find(x => x[0] === 'E')?.[1] || 1) * .99 : v / goal) }; };
-export function claimStep() { const s = step(); if (!s?.done) return null; S.step++; burst(240); return { gift: s.gift ? draw(0, s.gift, true) : null }; }
 export function click(auto = 0) {
   if (clickL === -Infinity) return { v: Z(), crit: false };
   const crit = Math.random() < critC(), v = D.log(clickL + (crit ? Math.log10(critX()) : 0) + (auto ? 0 : Math.log10(comboX())));
@@ -707,7 +701,6 @@ export function tick(dt, off = false) {
     const { u, i } = S.ch.act; S.ch.done[u + '-' + i] = 1; S.ct.ch++; S.ch.act = null; dirty(); emit('challenge', { u, i });
     if ([0, 1, 2].every(x => S.ch.done['1-' + x])) unique(3);
   }
-  if (S.step === 0 && S.t > 300) while (step()?.done) S.step++; // ältere Spielstände
   const l = L(); if (l > S.best) S.best = l;
   if (off) runAutos(true); else {
     if ((autoT += dt) >= .5) { autoT = 0; runAutos(); checkUnlocks(); }
