@@ -1,15 +1,16 @@
 // Spiellogik ohne DOM. Alle Multiplikatoren werden als log10 gerechnet, Bestände als D.
 import { D, ladd, fmt, fmtL } from './num.js';
-import { apply, parse, value } from './data/effects.js';
+import { apply, parse, value, ADD } from './data/effects.js';
 import * as DP from './data/departments.js';
-import { UPGRADES, COMBOS, CHAINS, MACHINES, M_VAL, RECIPES, ABILITIES, WEATHER } from './data/upgrades.js';
-import { RESEARCH, R_NODES, researchCost, REBIRTH_TREE, prestigeRow, ASC_TREE, RETIRED } from './data/trees.js';
+import { CHAINS, MACHINES, M_VAL, RECIPES, ABILITIES, WEATHER } from './data/upgrades.js';
+import { RESEARCH, R_NODES, researchCost, rebirthNodes, LANES, LINKS, GILD_COST, prestigeRow, ASC_TREE, RETIRED } from './data/trees.js';
 import { universe, UM_COST, UM_BASE, UM_GROW, techCost } from './data/universes.js';
 import { RELICS, RARITIES, BY_RARITY, SET_FX, CHESTS } from './data/relics.js';
+import * as SK from './data/skills.js';
 import { ACHS } from './data/goals.js';
 const { DEPTS } = DP;
 const L2 = Math.log10(2), Z = () => new D(0, 0), arr = (n, f) => Array.from({ length: n }, (_, i) => f(i));
-export const UP = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
+const newSeed = () => 1 + Math.floor(Math.random() * 1e6);
 
 // ───────── Zustand
 export const VERSION = 1;
@@ -19,13 +20,14 @@ export function fresh() {
     v: VERSION, t: 0, last: Date.now(), born: Date.now(),
     res: arr(27, Z), tot: arr(27, Z), own: arr(27, noProds), unl: arr(27, i => (i === 1 ? 1 : 0)),
     mgr: arr(27, () => null), du: arr(27, () => [0, 0, 0]), evo: arr(27, () => ({ p: 0, s: 0 })),
-    up: {}, rs: {}, rt: {}, at: {}, rel: {}, dr: [0, 0, 0], pity: 0,
+    sk: { s: newSeed(), l: [] }, deep: 0, grT: 0, rs: {}, at: {},
+    rt: {}, rg: {}, rtp: 0, lo: [null, null, null], fav: -1, mem: '', tg: { aon: 0, slow: 0 }, golden: 0, rec: 0, rel: {}, dr: [0, 0, 0], pity: 0,
     rb: 0, rbt: 0, pr: 0, asc: 0, ap: 0, u: 1,
     uc: {}, ut: {}, um: {}, tech: {}, mech: {}, ch: { done: {}, act: null },
-    mc: arr(10, () => ({})), mb: arr(10, () => 0), rc: {}, cb: {}, chn: arr(12, () => ({ on: 0, b: 0, p: 0 })),
+    mc: arr(10, () => ({})), mb: arr(10, () => 0), rc: {}, chn: arr(12, () => ({ on: 0, b: 0, p: 0 })),
     auto: {}, msn: { n: 0 }, ach: {}, sec: {}, ab: {}, buffs: [],
-    ct: { click: 0, buy: 0, up: 0, draw: 0, com: 0, chain: 0, rs: 0, fuse: 0, evo: 0, rb: 0, pr: 0, ch: 0, unl: 1, orb: 0, eks: 0 }, runClicks: 0, runT: 0, prT: 0,
-    rbf: 0, rbs: 0,
+    ct: { click: 0, buy: 0, up: 0, draw: 0, com: 0, chain: 0, rs: 0, fuse: 0, evo: 0, rb: 0, pr: 0, ch: 0, unl: 1, orb: 0, eks: 0, run: 0 }, runClicks: 0, runT: 0, prT: 0,
+    rbs: 0,
     best: 0, life: Z(), hist: [],
     set: { num: 'suffix', q: 2, amt: 1, custom: 25, confirm: 1, float: 1, cloud: 1, snd: 1 },
   };
@@ -33,11 +35,11 @@ export function fresh() {
 export let S = fresh();
 export const setState = s => { S = s;
   S.own = S.own.map((o, d) => noProds(d).map((_, t) => o[t] || 0)); // Stände mit weniger Anlagen auffüllen
-  // Ältere Stände: entfernte Knoten erstatten, Seelenfunken (frühere Währung des Baums) eins zu eins in Wiedergeburten tauschen
-  const back = t => { let x = Z(); for (const id in RETIRED[t]) if (S[t][id]) { const [c, f] = RETIRED[t][id]; for (let i = 0; i < S[t][id]; i++) x = x.add(D.of(Math.ceil(c * f ** i))); delete S[t][id]; } return x; };
-  let sp = back('rt'); for (const k of ['pt', 'pp', 'law', 'offer', 'reroll', 'laws']) delete S[k]; // Prestigebaum und -punkte: ersetzt durch die Prestige-Liste
-  if (S.rt.r11 > 1) { for (let i = 1; i < S.rt.r11; i++) sp = sp.add(D.of(Math.ceil(15 * 1.7 ** i))); S.rt.r11 = 1; }
-  if (S.seeds !== undefined) { sp = sp.add(D.of(S.seeds)); delete S.seeds; }
+  // Ältere Stände: der frühere Wiedergeburtsbaum und seine alte Währung werden in Wiedergeburten erstattet
+  let sp = Z(); if (Object.keys(S.rt).some(id => RETIRED[id])) { for (const id in S.rt) if (RETIRED[id]) { const [c, f] = RETIRED[id]; for (let i = 0; i < S.rt[id]; i++) sp = sp.add(D.of(Math.ceil(c * f ** i))); } S.rt = {}; S.rg = {}; S.rtp = 0; }
+  if (S.seeds !== undefined) sp = sp.add(D.of(S.seeds));
+  for (const k of ['pt', 'pp', 'law', 'offer', 'reroll', 'laws', 'up', 'cb', 'rbf', 'seeds']) delete S[k]; // ersetzte Systeme
+  if (S.set.amt === 'ms') S.set.amt = 'max';
   S.rbt = Math.max(S.rbt, S.rb, S.rbs); if (!sp.zero) S.rb = Math.min(1e300, S.rb + Math.floor(sp.num()));
   S.msn = { n: S.msn?.n || 0 }; for (let i = 0; i < 7; i++) if (S.ach['msn' + i]) { delete S.ach['msn' + i]; S.ach['orb' + i] = 1; } // Missionen gibt es nicht mehr, ihr verdienter Bonus bleibt
   dirty(); recalc(); };
@@ -61,7 +63,7 @@ export const prestigeLog = (n, b = B) => (n ? prBase(n) * (1 + (b.prx || 0) + .1
 export const rbShare = (b = B) => 0.01 * 10 ** (b.rbp || 0) * (1 + S.asc); // Urenergie-Bonus je Wiedergeburt
 // Bis ×10.000 (rund 1 Mio Wiedergeburten) zählt jede voll, darüber wächst der Bonus langsamer. Sonst füttern sich Urenergie und Wiedergeburten gegenseitig ins Endlose.
 export const RB_FULL = 4;
-export const rebirthLog = (n, b = B) => { const x = Math.log10(1 + n * rbShare(b)); return x <= RB_FULL ? x : RB_FULL + (x - RB_FULL) * .35; };
+export const rebirthLog = (n, b = B) => { const x = Math.log10(1 + n * rbShare(b)); return x <= RB_FULL ? x : RB_FULL + (x - RB_FULL) * (.25 + (b.brk || 0)); };
 export const ascLog = (n, b = B) => (n ? 6 * n + (b.ascm || 0) : 0);
 export const relCount = id => S.rel[id] || 0;
 export const relDistinct = () => Object.keys(S.rel).length;
@@ -70,11 +72,15 @@ export const setDone = r => BY_RARITY[r].every(x => relCount(x.id));
 function buildStatic() {
   const R = rule(), src = [], bag = {};
   const add = (name, f) => { const b = {}; f(b); for (const k in b) bag[k] = (bag[k] || 0) + b[k]; src.push([name, b]); };
-  if (!R.noUp) add('Upgrades', b => { for (const u of UPGRADES) apply(b, u.fx, S.up[u.id]); });
-  if (!R.noUp) add('Kombinationen', b => { for (const c of COMBOS) if (comboOn(c)) apply(b, c.fx, 1); });
+  if (!R.noUp) add('Skilltree', b => { S.sk.l.forEach((lv, k) => { if (lv) for (const n of skRing(k)) if (lv[n.i] && n.fx) apply(b, n.fx, lv[n.i]); }); });
+  add('Rekordtiefe', b => { b.all = .0414 * S.deep; });
   add('Forschung', b => { for (const id in S.rs) apply(b, R_NODES[id].fx, S.rs[id]); });
   if (!R.noRelic) add('Relikte', b => { for (const id in S.rel) apply(b, RELICS[id].fx, S.rel[id]); for (let r = 0; r < 13; r++) if (setDone(r)) apply(b, SET_FX[r], 1); });
-  add('Wiedergeburtsbaum', b => { for (const n of REBIRTH_TREE) apply(b, n.fx, S.rt[n.id]); });
+  add('Wiedergeburtsbaum', b => {
+    for (const n of rebirthNodes(S.pr)) apply(b, n.fx, (S.rt[n.id] || 0) * (S.rg[n.id] ? 2 : 1));
+    for (const l of LINKS) if (linkOn(l)) apply(b, l.fx, 1);
+    for (const l of LANES) if (laneDone(l.i)) apply(b, l.fx, 1);
+  });
   add('Prestige-Liste', b => { for (let n = 1; n <= S.pr; n++) apply(b, prestigeRow(n).fx, 1); });
   add('Aufstiegsbaum', b => { for (const n of ASC_TREE) apply(b, n.fx, S.at[n.id]); });
   add('Erfolge', b => { const n = Object.keys(S.ach).length; b.all = Math.log10(1 + .04 * n); b.res = Math.log10(1 + .005 * n); });
@@ -89,7 +95,9 @@ function buildStatic() {
   stat = bag; SRC = src;
   isDirty = false;
 }
-export const comboOn = c => (S.up[c.a] || 0) >= c.al && (S.up[c.b] || 0) >= c.bl;
+export const linkOn = l => !!(S.rt[l.a] && S.rt[l.b]);
+export const laneNodes = i => rebirthNodes(0).filter(n => n.lane === i && n.max && n.y > 0);
+export const laneDone = i => laneNodes(i).every(n => (S.rt[n.id] || 0) >= n.max || n.alt && S.rt[n.alt]);
 export const machVal = (id, tier) => M_VAL[MACHINES[id].t] * 3.7 ** (tier - 1);
 export const synergy = d => { // [Effekttyp, log10-Bonus]
   const dep = DEPTS[d - 1], e = S.evo[d];
@@ -98,8 +106,8 @@ export const synergy = d => { // [Effekttyp, log10-Bonus]
 };
 export const active = d => S.unl[d] && !(rule().maxDept < d);
 export const weather = (t = Date.now()) => WEATHER[Math.floor(t / 9e5) * 7 % WEATHER.length];
-export const msCount = n => (n < 10 ? 0 : n < 25 ? 1 : n < 50 ? 2 : 2 + Math.floor(n / 50));
-export const msNext = n => (n < 10 ? 10 : n < 25 ? 25 : (Math.floor(n / 50) + 1) * 50);
+// Serienbonus: jede weitere Anlage macht ihre Sorte etwas stärker, ganz ohne Sprünge
+export const serial = n => 2 * (1 - Math.exp(-n / 15)) + n / 50;
 export const mgrLog = d => { const m = S.mgr[d]; return m ? Math.log10(1 + (.25 + .1 * m.l) * 10 ** g('mgr') * (m.s === 0 ? 2 : 1)) : 0; };
 
 // Kosmische Dämpfung: Bonus eines Durchlaufs wächst jenseits der Schwelle langsamer. Prestige, Aufstieg und Universen zählen voll.
@@ -107,7 +115,7 @@ export const DAMP = { tE: 2, aE: .67, tR: 1, aR: .62 };
 const damp = (x, t, a) => (x > t ? t * (x / t) ** a : x);
 export let dampL = 0;
 const M_SCALE = { luck: .12, off: .12, res: .4, d7: .6, d8: .6, d16: .6 };
-const FULL = ['Universen', 'Herausforderungen', 'Wiedergeburtsbaum', 'Prestige-Liste', 'Aufstiegsbaum'];
+const FULL = ['Universen', 'Herausforderungen', 'Prestige-Liste', 'Aufstiegsbaum'];
 let dyn = [], UNI = 0;
 export function recalc() {
   if (isDirty) buildStatic();
@@ -115,6 +123,8 @@ export function recalc() {
   const R = rule(), add = (name, fx, l = 1, k = 1) => { const b = {}; apply(b, fx, l, k); for (const x in b) B[x] = (B[x] || 0) + b[x]; dyn.push([name, b]); };
   add('Kosmisches Wetter', weather()[1]);
   for (const b of S.buffs) add(b.name, b.fx);
+  if (S.golden) add('Goldener Durchlauf', 'all*3 res*3 click*3');
+  if (has('atem')) { const v = Math.log10(1 + .5 * Math.min(120, S.runT / 60)); B.all = g('all') + v; dyn.push(['Langer Atem', { all: v }]); }
   for (const c of CHAINS) if (S.chn[c.id].b) for (const e of parse(c.fx)) { const v = Math.log10(1 + e.v * S.chn[c.id].b * 10 ** g('chn')); B[e.t] = g(e.t) + v; dyn.push(['Produktionsketten', { [e.t]: v }]); }
   UNI = FULL.reduce((a, n) => a + (SRC.find(x => x[0] === n)[1].all || 0), 0);
   const syn = {};
@@ -126,21 +136,23 @@ export function recalc() {
   const rb = rebirthLog(S.rb), pr = prestigeLog(S.pr), as = ascLog(S.asc);
   dyn.push(['Wiedergeburten', { all: rb }], ['Prestige', { all: pr }], ['Aufstiege', { all: as }]);
   const ch = Math.min(1, .02 + g('crit')), cx = critX(), cr = Math.log10(1 + ch * cx * .05);
+  const aon = tg('aon') ? Math.log10(20) : 0; if (aon) dyn.push(['Alles oder nichts', { all: aon }]);
   dyn.push(['Kritische Stöße', { all: cr }]);
-  B.all += rb + pr + as + cr;
+  B.all += rb + pr + as + cr + aon;
   B.res = g('res') + pr * .1 + as * .05;
   B.luck = damp(g('luck'), .5, .5);
   B.speed = g('speed') > 2 ? 2 + (g('speed') - 2) * .3 : g('speed');
+  B.speed += (has('blitz') && S.runT < 60 ? Math.log10(5) : 0) - (tg('slow') ? L2 : 0);
   speed = 10 ** B.speed; lms = L2 * (1 + g('ms'));
   for (let d = 1; d <= 26; d++) {
     rate[d] = -Infinity;
     if (!active(d)) continue;
-    const base = d === 1 ? DP.E_BASE : DP.R_BASE, e = S.evo[d];
+    const e = S.evo[d];
     let l = -Infinity;
-    S.own[d].forEach((n, t) => { if (n) l = ladd(l, Math.log10(n * base[t]) + msCount(n) * lms); });
+    S.own[d].forEach((n, t) => { if (n) l = ladd(l, plantLog(d, t, n)); });
     if (l === -Infinity) continue;
     l += g('d' + d) + S.du[d][0] * L2 + mgrLog(d) + (e.p === 1 ? e.s * .6 : 0) + (e.s > 5 ? 2 : 0) + (d === 1 ? B.all : B.res);
-    const meta = d === 1 ? pr + as + rb + UNI : pr * .1 + as * .05, x = d === 1 ? damp(l - meta, DAMP.tE, DAMP.aE) : damp(l - meta, DAMP.tR, DAMP.aR); if (d === 1) dampL = x + meta - l; l = x + meta;
+    const meta = d === 1 ? pr + as + rb + UNI + aon : pr * .1 + as * .05, x = d === 1 ? damp(l - meta, DAMP.tE, DAMP.aE) : damp(l - meta, DAMP.tR, DAMP.aR); if (d === 1) dampL = x + meta - l; l = x + meta;
     if (d === 1 && R.exp && l > 0) l *= R.exp;
     rate[d] = l + B.speed;
   }
@@ -148,6 +160,9 @@ export function recalc() {
   clickL = R.noClick ? -Infinity : ladd(damp(g('click'), 1.5, .5) + Math.max(0, prodE) * .5, prodE + Math.log10(cpsShare()));
   return B;
 }
+export const plantLog = (d, t, n) => Math.log10(n * (d === 1 ? DP.E_BASE : DP.R_BASE)[t]) + serial(n) * lms + (d === 1 ? g('p' + (t + 1)) + (t === S.fav && has('fav') ? 1 : 0) : 0);
+export const tg = k => !!S.tg[k] && has(k); // Schalter aus dem Wiedergeburtsbaum
+export const setFav = t => { if (S.fav >= 0 || !has('fav')) return false; S.fav = t; return true; };
 export const cpsShare = () => g('cps') * (1 + g('click') * .05); // Klickkraft stärkt auch den Produktionsanteil
 export const critX = () => 5 + g('critx') + Math.max(0, .02 + g('crit') - 1) * 50;
 export const critC = () => Math.min(1, .02 + g('crit'));
@@ -169,7 +184,7 @@ export function maxBuy(c0, lg, n, have) {
   const k = Math.floor((a > 15 ? a : Math.log10(10 ** a + 1)) / lg + 1e-9);
   return Math.max(0, Number.isFinite(k) ? k : 0);
 }
-const amount = (mode, max, n) => (mode === 'max' ? Math.max(1, max) : mode === 'ms' ? msNext(n) - n : mode === 'custom' ? S.set.custom : +mode || 1);
+const amount = (mode, max, n) => (mode === 'max' ? Math.max(1, max) : mode === 'custom' ? S.set.custom : +mode || 1);
 
 // ───────── Anlagen
 export function prodCost(d, t) { // {cur, c0, lg}
@@ -255,26 +270,35 @@ export function evolve(d, path = 1) {
   return true;
 }
 
-// ───────── Upgrades
-export const upVisible = u => (!u.cur || S.unl[u.cur]) && (!u.need || condOk(u.need)) && (S.up[u.id] > 0 || (u.cur ? !S.tot[u.cur].zero : S.best >= u.c - 1.5));
-export function upOffer(u, mode = S.set.amt) {
-  const n = S.up[u.id] || 0, c0 = u.c - g('ucost'), lg = Math.log10(u.g), left = u.max ? u.max - n : Infinity, max = Math.min(left, maxBuy(c0, lg, n, stock(u.cur).log10()));
-  const k = Math.min(left, mode === 'ms' ? 1 : amount(mode, max, 0));
-  return { n, k, max, left, cost: sumCost(c0, lg, n, Math.max(1, k)), ok: k > 0 && k <= max };
+// ───────── Urenergie-Skilltree
+const D_ORD = DEPTS.map(d => d.u);
+export const skRing = k => SK.ring(S.sk.s, k, DP.E_COST, D_ORD);
+const skHave = k => (S.sk.l[k] || []).reduce((a, x) => a + (x > 0), 0);
+export const skOpen = k => k === 0 || skHave(k - 1) >= SK.NEED;
+export const skCount = skHave;
+export const skTop = () => { let k = Math.max(0, S.sk.l.length - 1); while (k > 0 && !skOpen(k)) k--; return skOpen(k + 1) ? k + 1 : k; };
+export function skState(k, i) {
+  const n = skRing(k)[i], l = S.sk.l[k]?.[i] || 0, full = l >= n.max, cost = n.c + n.lg * l - g('ucost') * .5;
+  return { n, l, full, cost, open: skOpen(k), ok: !full && !rule().noUp && skOpen(k) && S.res[1].log10() >= cost };
 }
-export function buyUp(id, mode, share = 1) {
-  const u = UP[id], c = u.cur || 1;
-  if (rule().noUp || u.cur && !active(u.cur)) return 0;
-  const o = upOffer(u, mode);
-  let k = o.k;
-  if (share < 1) k = Math.min(o.left, maxBuy(u.c - g('ucost'), Math.log10(u.g), o.n, stock(u.cur).log10() + Math.log10(share)));
-  else if (!o.ok) return 0;
-  if (k <= 0) return 0;
-  pay(c, D.log(sumCost(u.c - g('ucost'), Math.log10(u.g), o.n, k)));
-  S.up[id] = o.n + k; S.ct.up += k;
-  for (const cb of COMBOS) if (!S.cb[cb.id] && comboOn(cb)) { S.cb[cb.id] = 1; emit('combo', cb); }
-  dirty();
-  return k;
+export function buySk(k, i, share = 1) {
+  const s = skState(k, i);
+  if (!s.ok || share < 1 && S.res[1].log10() + Math.log10(share) < s.cost) return false;
+  pay(1, D.log(s.cost)); while (S.sk.l.length <= k) S.sk.l.push(null);
+  (S.sk.l[k] ||= Array(SK.SLOTS).fill(0))[i]++; S.ct.up++; S.deep = Math.max(S.deep, k); dirty();
+  if (s.n.t === 'gt') burst(600);
+  if (s.n.t === 'gp') { let t = S.own[1].length - 1; while (t > 0 && !S.own[1][t]) t--; S.own[1][t] += 10; }
+  if (s.n.t === 'gr') { if (S.t - S.grT >= 300 || !S.grT) { S.grT = S.t; const x = draw(0, 1, true); if (x?.list[0]) emit('giftrelic', x.list[0]); } else burst(600); }
+  return true;
+}
+let skFrom = 0, skSeed = 0;
+export function runSk(share = 1, cap = 300) { // kauft Bahn für Bahn, was bezahlbar ist
+  if (rule().noUp) return 0;
+  if (skSeed !== S.sk.s || skFrom >= S.sk.l.length) { skSeed = S.sk.s; skFrom = 0; }
+  while (S.sk.l[skFrom] && skRing(skFrom).every(n => S.sk.l[skFrom][n.i] >= n.max)) skFrom++;
+  let n = 0;
+  for (let k = skFrom; skOpen(k) && n < cap; k++) { let any = false; for (let i = 0; i < SK.SLOTS; i++) while (n < cap && buySk(k, i, share)) { n++; any = true; } if (!any && skHave(k) < SK.NEED) break; }
+  return n;
 }
 
 // ───────── Forschung
@@ -291,19 +315,40 @@ export function buyRs(id) {
 }
 
 // ───────── Fertigkeitsbäume
-export const TREES = { rt: [REBIRTH_TREE, 'rb'], at: [ASC_TREE, 'ap'] };
+export const TREES = { get rt() { return [rebirthNodes(S.pr), 'rb']; }, at: [ASC_TREE, 'ap'] };
+export const nodeShown = n => (!n.hid || n.hid.every(x => S.rt[x])); // verborgene Felder zeigen sich erst mit den richtigen Nachbarn
 export function nodeState(tree, n) {
-  const l = S[tree][n.id] || 0, open = !n.req.length || n.req.some(r => S[tree][r]), full = n.max && l >= n.max;
-  const cost = Math.ceil(n.cost * n.inc ** l), have = S[TREES[tree][1]];
+  const l = S[tree][n.id] || 0, open = (!n.req.length || n.req.some(r => S[tree][r])) && !(n.alt && S[tree][n.alt]) && nodeShown(n), full = n.max && l >= n.max;
+  const cost = Math.ceil(n.cost * n.inc ** l / (tree === 'rt' ? 10 ** g('rdis') : 1)), have = S[TREES[tree][1]];
   return { l, open, full, cost, ok: open && !full && D.of(have).gte(D.of(cost)) };
 }
+const payRb = c => { S.rb = Math.max(0, S.rb - c); S.rtp = Math.min(1e300, S.rtp + c); }; // damit schwindet auch der Bonus
 export function buyNode(tree, id) {
-  const [list, cur] = TREES[tree], n = list.find(x => x.id === id), s = nodeState(tree, n);
-  if (!s.ok) return false;
-  S[cur] = Math.max(0, S[cur] - s.cost); // im Wiedergeburtsbaum schwindet damit auch der Bonus
+  const [list, cur] = TREES[tree], n = list.find(x => x.id === id), s = n && nodeState(tree, n);
+  if (!s?.ok) return false;
+  if (tree === 'rt') payRb(s.cost); else S[cur] = Math.max(0, S[cur] - s.cost);
   S[tree][id] = s.l + 1; dirty();
+  if (tree === 'rt') { recalc(); for (const e of parse(n.fx)) for (const a of AUTOS) if (a.flag === e.t) unlockAuto(a.id); for (const l of LINKS) if ((l.a === id || l.b === id) && s.l === 0 && linkOn(l)) emit('link', l); if (n.lane !== undefined && !n.root && laneDone(n.lane) && nodeState('rt', n).full) emit('lane', LANES[n.lane]); }
   return true;
 }
+// Meister-Stufe: ein voll ausgebautes Feld vergolden, es wirkt dann wie doppelt so viele Stufen
+export const canGild = n => !!n.max && !n.noG && parse(n.fx).every(e => typeof ADD[e.t] !== 'string');
+export const gildCost = n => Math.ceil(n.cost * n.inc ** (n.max - 1) * GILD_COST / 10 ** g('rdis'));
+export function gild(id) {
+  const n = rebirthNodes(S.pr).find(x => x.id === id), c = n && gildCost(n);
+  if (!n || !canGild(n) || S.rg[id] || (S.rt[id] || 0) < n.max || S.rb < c) return false;
+  payRb(c); S.rg[id] = 1; dirty();
+  return true;
+}
+export function respec() { S.rb = Math.min(1e300, S.rb + S.rtp); S.rtp = 0; S.rt = {}; S.rg = {}; S.mem = ''; dirty(); recalc(); }
+export const saveLo = i => { S.lo[i] = { rt: { ...S.rt }, rg: { ...S.rg } }; };
+export function loadLo(i) { // kauft die gespeicherte Aufteilung nach, so weit die Wiedergeburten reichen
+  const w = S.lo[i]; if (!w) return false; respec();
+  for (let go = true; go;) { go = false; for (const n of rebirthNodes(S.pr)) while ((S.rt[n.id] || 0) < (w.rt[n.id] || 0) && buyNode('rt', n.id)) { go = true; recalc(); } }
+  for (const id in w.rg) gild(id); recalc();
+  return Object.entries(w.rt).every(([id, l]) => (S.rt[id] || 0) >= l);
+}
+export const setMem = id => { if (!has('mem') || !S.rt[id]) return false; S.mem = S.mem === id ? '' : id; return true; };
 
 // ───────── Relikte
 export const chestOpen = c => (c === 0 ? S.unl[16] || S.ct.draw > 0 && S.best >= 8 : c === 1 ? !!S.unl[16] : S.ct.pr > 0);
@@ -402,12 +447,12 @@ export const ucOf = u => S.uc[u] || Z();
 export const uniOpen = () => S.ct.pr > 0;
 export const umCost = (u, i, k = 1) => sumCost(UM_COST[i] - (i ? 0 : 1), Math.log10(UM_GROW), mach(u)[i], k);
 export function ucRate(u) {
-  let s = .05; mach(u).forEach((n, i) => { s += n * UM_BASE[i] * 2 ** Math.floor(n / 25); });
+  let s = .05; mach(u).forEach((n, i) => { s += n * UM_BASE[i] * 2 ** (n / 25); });
   return Math.log10(s) + g('uni') + (u === S.u ? mechUc() : 0) + g('speed') * .5 + Math.log10(1 + S.best / 60);
 }
 function gainUc(u, x) { S.uc[u] = ucOf(u).add(x); S.ut[u] = (S.ut[u] || Z()).add(x); }
 export function buyUm(u, i, mode = S.set.amt) {
-  const max = maxBuy(UM_COST[i] - (i ? 0 : 1), Math.log10(UM_GROW), mach(u)[i], ucOf(u).log10()), k = mode === 'custom' ? S.set.custom : mode === 'max' ? max : mode === 'ms' ? 25 - mach(u)[i] % 25 : +mode;
+  const max = maxBuy(UM_COST[i] - (i ? 0 : 1), Math.log10(UM_GROW), mach(u)[i], ucOf(u).log10()), k = mode === 'custom' ? S.set.custom : mode === 'max' ? max : +mode;
   if (k < 1 || k > max) return 0;
   S.uc[u] = ucOf(u).sub(D.log(umCost(u, i, k))); mach(u)[i] += k;
   return k;
@@ -486,7 +531,10 @@ export function stopCh() { if (!S.ch.act) return; S.ch.act = null; resetRun(); d
 const SH = [[.1, '10 %'], [.25, '25 %'], [.5, '50 %'], [1, '100 %']];
 export const AUTOS = [
   { id: 'click', name: 'Auto-Klicker', text: 'Klickt selbstständig auf den Kern', c: 1, cfg: 'Klicks pro Sekunde', opts: [[2, '2'], [5, '5'], [10, '10'], [20, '20']] },
-  { id: 'up', name: 'Auto-Upgrades', text: 'Kauft allgemeine Upgrades', free: true, cfg: 'Budget', opts: SH },
+  { id: 'up', name: 'Auto-Skilltree', text: 'Kauft den Urenergie-Skilltree', flag: 'autosk', cfg: 'Budget', opts: SH },
+  { id: 'all', name: 'Einkauf für alles', text: 'Kauft Anlagen in allen Abteilungen', flag: 'autoall', cfg: 'Budget', opts: SH },
+  { id: 'orb', name: 'Funkennetz', text: 'Fängt Kernfunken, sie geben dann die Hälfte', flag: 'autoorb' },
+  { id: 'rel2', name: 'Auto-Relikte', text: 'Zieht Relikte, sobald sie leicht bezahlbar sind', flag: 'autorel' },
   { id: 'du', name: 'Auto-Ausbau', text: 'Kauft Abteilungs-Upgrades und Evolutionen', c: 2.7, cfg: 'Budget', opts: SH },
   { id: 'mgr', name: 'Personalbüro', text: 'Stellt Manager ein und befördert sie', c: 3, cfg: 'Budget', opts: SH },
   { id: 'chain', name: 'Kettensteuerung', text: 'Produktionsketten laufen auch offline', c: 2.3 },
@@ -498,7 +546,7 @@ export const AUTOS = [
   { id: 'ab', name: 'Reflexsteuerung', text: 'Setzt bereite Fähigkeiten ein', c: 5.4 },
   { id: 'rb', name: 'Auto-Wiedergeburt', text: 'Vollzieht Wiedergeburten, sobald genug zusammenkommen', c: 3, flag: 'autorb', cfg: 'Mindestens', opts: [[1, '1'], [5, '5'], [25, '25'], [100, '100'], [500, '500'], [2500, '2.500'], [1e5, '100.000'], [1e7, '10 Mio'], [1e10, '10 Mrd'], [1e15, '1 Brd'],
     // Reihenfolge nicht ändern, der Spielstand merkt sich die Nummer. 'x10' heißt: erst wenn der Bestand dadurch mindestens zehnmal so groß wird
-    ['x2', 'Bestand ×2'], ['x10', 'Bestand ×10'], ['x100', 'Bestand ×100'], ['x1000', 'Bestand ×1.000'], ['x1000000', 'Bestand ×1 Mio'],
+    ['x2', 'Gesamt ×2'], ['x10', 'Gesamt ×10'], ['x100', 'Gesamt ×100'], ['x1000', 'Gesamt ×1.000'], ['x1000000', 'Gesamt ×1 Mio'],
     [1e18, '1 Trillion'], [1e21, '1 Trilliarde'], [1e24, '1 Quadrillion'], [1e30, '1 Quintillion'], [1e36, '1 Sextillion'], [1e48, '1e48'], [1e60, '1e60'], [1e80, '1e80'], [1e100, '1e100'], [1e130, '1e130'], [1e160, '1e160'], [1e200, '1e200']] },
   { id: 'pr', name: 'Auto-Prestige', text: 'Vollzieht Prestige nach Mindestdauer des Durchlaufs', c: 4, flag: 'autopr', cfg: 'Frühestens nach', opts: [[60, '1 Min'], [600, '10 Min'], [3600, '1 Std'], [14400, '4 Std']] },
   ...DEPTS.map(d => ({ id: 'b' + d.id, dept: d.id, name: `Einkauf ${d.name}`, text: 'Kauft Anlagen dieser Abteilung', ...(d.id === 1 ? { free: true } : { c: 1 + d.id * .17 }), cfg: 'Budget', opts: SH })),
@@ -510,22 +558,23 @@ export const autoVisible = a => (a.free ? S.ct.rb > 0 : a.flag ? has(a.flag) : a
 export const autoCan = a => !S.auto[a.id] && autoVisible(a) && (autoFree(a) || S.res[8].log10() >= a.c);
 export const autoOn = id => S.auto[id]?.on === 1;
 export const autoCfg = id => { const a = AUTO[id]; return a.opts ? a.opts[S.auto[id]?.cfg ?? (a.opts === SH ? 2 : 0)][0] : 1; };
-export const autoRbNeed = () => { const v = autoCfg('rb'); return typeof v === 'string' ? Math.max(1, S.rb * (v.slice(1) - 1)) : v; };
+export const autoRbNeed = () => { const v = autoCfg('rb'); return typeof v === 'string' ? Math.max(1, S.rbt * (v.slice(1) - 1)) : v; };
 export function unlockAuto(id) {
   const a = AUTO[id];
   if (!autoCan(a)) return false;
-  if (!autoFree(a)) pay(8, D.log(a.c)); S.auto[id] = { on: 1, cfg: a.opts === SH ? 2 : 0 };
+  if (!autoFree(a)) pay(8, D.log(a.c)); S.auto[id] = { on: 1, cfg: a.opts === SH ? 2 : id === 'rb' ? a.opts.findIndex(x => x[0] === 'x10') : 0 };
   return true;
 }
 let autoT = 0;
 export function runAutos(off = false, all = false) {
-  const go = id => all || autoOn(id), sh = id => (all ? .5 : autoCfg(id));
-  for (let d = 26; d >= 1; d--) if (active(d) && go('b' + d)) for (let t = S.own[d].length - 1; t >= 0; t--) buyProd(d, t, 'max', sh('b' + d) * .999);
-  if (go('up')) for (const u of UPGRADES) if (upVisible(u)) buyUp(u.id, 'max', sh('up') * .999);
+  const go = id => all || autoOn(id), sh = id => (all ? .5 : autoCfg(id)), fl = id => autoOn(id) && has(AUTO[id].flag);
+  for (let d = 26; d >= 1; d--) if (active(d) && (go('b' + d) || fl('all'))) for (let t = S.own[d].length - 1; t >= 0; t--) buyProd(d, t, 'max', (go('b' + d) ? sh('b' + d) : autoCfg('all')) * .999);
+  if (all || fl('up')) runSk(sh('up') * .999);
   if (go('du')) for (let d = 1; d <= 26; d++) if (active(d)) { for (let i = 0; i < 3; i++) buyDu(d, i, 'max', sh('du')); evolve(d, S.evo[d].p || (DEPTS[d - 1].fx === 'all' ? 2 : 1)); }
   if (go('mgr')) for (let d = 1; d <= 26; d++) if (active(d) && mgrCost(d) < S.res[1].log10() + Math.log10(sh('mgr'))) hireMgr(d);
   if (go('rs') && S.unl[15]) for (let i = 0; i < 6; i++) { let b = null, c = Infinity; for (const id in R_NODES) { const s = rsState(id); if (s.ok && s.cost < c) { c = s.cost; b = id; } } if (!b) break; buyRs(b); recalc(); }
   if (go('fuse') && S.unl[7]) for (const m of MACHINES) { const k = Math.floor(maxBuy(1.5, .045, S.mb[m.id], S.res[7].log10() - 1)); if (k > 0) buyMachine(m.id, k); fuse(m.id); }
+  if (fl('rel2')) for (const c of [0, 1]) if (chestOpen(c)) { const k = Math.min(20, maxBuy(CH[c][0], CH[c][1], S.dr[c], chestCur(c).log10() - 2)); if (k > 0) draw(c, k); }
   if (go('relic')) for (const c of [0, 1]) if (chestOpen(c)) { const k = Math.min(100, maxBuy(CH[c][0], CH[c][1], S.dr[c], chestCur(c).log10() + Math.log10(sh('relic') * .2))); if (k > 0) draw(c, k); }
   if (go('ab') && !off) for (const a of ABILITIES) useAbility(a.id);
   if (off || all) return;
@@ -581,46 +630,47 @@ export const rbMoney = () => Math.min(S.res[1].log10(), L()); // Kontostand; ges
 const RB_SOFT = 30;
 const rbRaw = () => { if (S.ch.act) return 0; const y = rbMoney() - rbPrice(); return 10 ** Math.min(290, y <= RB_SOFT ? y : RB_SOFT * Math.sqrt(1 + 2 * (y - RB_SOFT) / RB_SOFT)); };
 export const rbPaid = () => Math.floor(rbRaw() * (1 + 1e-9)); // so viele reicht das Geld
-export const rbMult = () => 10 ** g('rbn'); // Vervielfacher aus den Bäumen
-export const rbGain = () => Math.floor(rbPaid() * rbMult() * (1 + 1e-9));
-export const rbPassive = () => (S.ch.act ? 0 : Math.min(1, g('rbpas')) * rbGain()); // pro Sekunde
-function flowRb(dt) { // Seelenstrom: schreibt laufend einen Anteil gut, Energie und Durchlauf bleiben
-  const p = Math.min(.99, g('rbpas')), n = p ? rbGain() : 0; if (!n) return;
-  S.rbf += n * (1 - (1 - p) ** dt); const k = Math.floor(S.rbf); if (k >= 1) { S.rbf = k < 1e15 ? S.rbf - k : 0; S.rb = Math.min(1e300, S.rb + k); S.rbt = Math.min(1e300, S.rbt + k); S.ct.rb = Math.min(1e300, S.ct.rb + k); dirty(); }
-}
-function resetRun() { // was eine Wiedergeburt zurücksetzt
+export const rbRecord = () => has('rek') && L() > S.rec; // besser als jeder Durchlauf dieses Prestiges
+export const rbMult = () => 10 ** Math.min(300, g('rbn')) * (tg('slow') ? 3 : 1) * (rbRecord() ? 1.5 : 1); // Vervielfacher
+export const rbGain = () => Math.min(1e300, Math.floor(rbPaid() * rbMult() * (1 + 1e-9)));
+function resetRun(full = false) { // was eine Wiedergeburt zurücksetzt
   const keep = [7, 8, 15, 16];
-  for (let d = 1; d <= 26; d++) { if (!keep.includes(d)) S.res[d] = Z(); S.tot[d] = Z(); S.own[d] = noProds(d); S.du[d] = [0, 0, 0]; S.evo[d] = { p: 0, s: 0 }; }
-  if (!has('keepup')) S.up = {};
+  const sb = g('startb'), kd = has('keepdu') && !full; // Startanlagen: nur Sorten, die du im letzten Durchlauf hattest
+  for (let d = 1; d <= 26; d++) { if (!keep.includes(d)) S.res[d] = Z(); S.tot[d] = Z(); S.own[d] = noProds(d).map((_, t) => (sb && !full ? Math.min(sb, S.own[d][t]) : 0)); if (!kd) { S.du[d] = [0, 0, 0]; S.evo[d] = { p: 0, s: 0 }; } }
+  S.sk = { s: newSeed(), l: [] }; S.golden = 0;
   S.chn.forEach(c => { c.b = 0; c.p = 0; }); S.buffs = []; S.runClicks = 0; S.runT = 0;
   const st = D.log(g('start')); if (g('start')) S.res[1] = st;
 }
 let rbTimes = [];
 export function rebirth(auto = false) {
-  const n = rbGain(); if (!n) return false;
+  let n = rbGain(), lucky = 0; if (!n) return false;
+  const p = g('lrb'); if (p) { const x = Math.random(); lucky = x < p / 10 ? 10 : x < p * 1.1 ? 2 : 0; if (lucky) n = Math.min(1e300, n * lucky); }
+  S.rec = Math.max(S.rec, L()); S.ct.run++;
   S.rb = Math.min(1e300, S.rb + n); S.rbt = S.rbs = Math.min(1e300, S.rbt + n); S.ct.rb = Math.min(1e300, S.ct.rb + n);
   rbTimes = [...rbTimes, S.t].slice(-3); if (rbTimes.length === 3 && S.t - rbTimes[0] < 60) secret(11);
-  resetRun(); dirty(); recalc(); emit('rebirth', { n });
+  resetRun(); S.golden = has('gold') && S.ct.run % 10 === 0 ? 1 : 0; dirty(); recalc(); emit('rebirth', { n, lucky, auto, golden: S.golden });
   return true;
 }
-// Anforderungen (log10 Urenergie), mit tests/sim.js kalibriert
-const PR_REQ = [[22, 52, 76, 96, 114, 131, 148], [135, 172, 186, 198, 209, 220, 231, 243], [195, 245, 258, 270, 281, 293, 305, 318, 332]];
+// Anforderungen (log10 Urenergie), mit tests/casual.mjs (CAL=1) kalibriert
+const PR_REQ = [[14.5, 58, 70, 80, 94, 105, 126], [90, 108, 118, 126, 144, 156, 173, 192], [103, 122, 133, 143, 156, 168, 185, 216, 236]];
 // Kosmische Geduld: Anforderungen sinken mit der Zeit im aktuellen Prestige-Durchlauf, damit niemand feststeckt
-export const patience = () => 1 - Math.min(.3, Math.max(0, S.prT / 3600 - 2) * .015);
+// Nach dem ersten Aufstieg beginnt jede Anforderung 20 % höher und sinkt in der ersten Stunde ab, so bleibt das Tempo auch bei starken Boni gleichmäßig
+export const patience = () => (1 - Math.min(.3, Math.max(0, S.prT / 3600 - 2) * .015)) * (1 + (S.asc ? .2 * Math.exp(-S.prT / 1800) : 0));
 const reqBase = n => {
   const t = PR_REQ[S.asc];
   if (t) return n < t.length ? t[n] : t[t.length - 1] + (n - t.length + 1) * 9;
   const u = S.u, a = S.asc - 3 * (u - 1);
-  return 175 + 75 * u + 8 * u * u + (12 + u) * a + (n ? 50 + 6 * u + n * (6 + u) : 0);
+  return 1.09 * (10 + 62 * u + 12 * (u - 2) * (u - 3) + (12 + u) * a + (n ? 18 + 6 * u + (n - 1) * (8 + u) : 0));
 };
-export const prReq = (n = S.pr) => reqBase(n) * patience();
+export const prReq = (n = S.pr) => reqBase(n) * patience() * (1 - Math.min(.3, g('prl')));
 export const rbEver = () => Math.max(S.rb, S.rbt); // in diesem Prestige erhalten, auch schon ausgegebene
 export const prNeedRb = () => 10 * (S.pr + 1);
 export const CAL = { free: false }; // nur für die Kalibrierung im Simulator
 export const canPrestige = () => !S.ch.act && (CAL.free || L() >= prReq()) && rbEver() >= prNeedRb();
 function resetPrestige() {
   const k = { m: has('keepmgr'), a: has('keepauto'), r: has('keeprs'), u: has('keepunl'), c: has('keepmc') };
-  S.rb = S.rbs = S.rbt = 0; S.rbf = 0; S.rt = {}; S.up = {}; dirty();
+  const mem = has('mem') && S.rt[S.mem] ? { [S.mem]: S.rt[S.mem] } : {};
+  S.rb = S.rbs = S.rbt = S.rtp = S.rec = 0; S.rt = mem; S.rg = {}; S.mem = ''; dirty();
   for (const d of [7, 8, 15, 16]) S.res[d] = Z();
   if (!k.m) S.mgr = arr(27, () => null);
   if (!k.a) S.auto = Object.fromEntries(Object.entries(S.auto).filter(([id]) => AUTO[id] && autoFree(AUTO[id])));
@@ -629,7 +679,7 @@ function resetPrestige() {
   if (!k.c) { S.mc = arr(10, () => ({})); S.rc = {}; } S.mb = arr(10, () => 0);
   S.chn.forEach(c => { c.on = 0; }); S.dr[0] = S.dr[1] = 0; S.prT = 0; S.ab = {};
 }
-const settle = () => { dirty(); recalc(); resetRun(); dirty(); recalc(); }; // Startboni erst nach dem Reset berechnen
+const settle = () => { dirty(); recalc(); resetRun(true); dirty(); recalc(); }; // Startboni erst nach dem Reset berechnen
 export function prestige() {
   if (!canPrestige()) return false;
   emit('before', 'prestige');
@@ -660,41 +710,48 @@ export function ascend() {
 // ───────── Klick und Zeit
 let clicks = [];
 // Ekstase: schnelles Klicken und Kernfunken füllen den Ring, voll gibt es einen Produktionsschub
-export const heat = { v: 0, idle: 0, lock: 0, streak: 0 };
+export const heat = { v: 0, idle: 0, lock: 0, streak: 0, chain: 0 };
 export const comboX = () => 1 + heat.v / 25;
 export const eksDur = () => 15 + g('eks');
+const eksBuff = () => S.buffs.find(b => b.name === 'Ekstase');
+export const eksAgain = () => { const b = has('eks2') && eksBuff(); return !!b && !b.two; }; // zweite Zündung möglich
 function addHeat(x) {
-  if (S.t < heat.lock) return; heat.v = Math.min(100, heat.v + x); heat.idle = 0;
-  if (heat.v >= 100) { heat.v = 0; const d = eksDur(); heat.lock = S.t + d + 30; S.ct.eks++; S.buffs.push({ name: 'Ekstase', fx: 'all*4 res*3 click*3', end: S.t + d, dur: d }); recalc(); emit('eks', d); }
+  const again = eksAgain(); if (S.t < heat.lock && !again) return; heat.v = Math.min(100, heat.v + x); heat.idle = 0;
+  if (heat.v < 100) return;
+  heat.v = 0; const d = eksDur(); heat.lock = S.t + d + 30;
+  if (again) { Object.assign(eksBuff(), { fx: 'all*10 res*6 click*10', end: S.t + d, dur: d, two: 1 }); recalc(); emit('eks2', d); return; }
+  S.ct.eks++; S.buffs.push({ name: 'Ekstase', fx: 'all*4 res*3 click*3', end: S.t + d, dur: d }); recalc(); emit('eks', d);
 }
-export function catchOrb() { // Serien werden immer wertvoller, ein verpasster Funke beendet sie
+export function catchOrb(auto = false) { // Serien werden immer wertvoller, ein verpasster Funke beendet sie
   heat.streak = Math.min(20, heat.streak + 1); S.ct.orb++; addHeat(12);
-  const s = 10 + heat.streak * 4, v = D.log((prodE > -Infinity ? ladd(prodE + Math.log10(s), clickL + 1) : clickL + 1)); gain(1, v);
+  const s = (10 + heat.streak * 4) * 10 ** g('orbx') * (auto ? .5 : 1), v = D.log((prodE > -Infinity ? ladd(prodE + Math.log10(s), clickL + 1 + g('orbx')) : clickL + 1 + g('orbx'))); gain(1, v);
   for (let d = 2; d <= 26; d++) if (rate[d] > -Infinity) gain(d, D.log(rate[d] + Math.log10(s)));
   return { v, streak: heat.streak, jackpot: heat.streak % 10 === 0 ? draw(0, 1, true) : null };
 }
 export const missOrb = () => { heat.streak = 0; };
 
-export function click(auto = 0) {
+export function click(auto = 0, k = 1) { // k: Stärke, der zweite Kern zählt dreifach
   if (clickL === -Infinity) return { v: Z(), crit: false };
-  const crit = Math.random() < critC(), v = D.log(clickL + (crit ? Math.log10(critX()) : 0) + (auto ? 0 : Math.log10(comboX())));
+  const crit = Math.random() < critC(), two = Math.random() < g('dbl');
+  if (!auto) heat.chain = crit && has('chc') ? Math.min(19, heat.chain + 1) : 0;
+  const v = D.log(clickL + Math.log10(k * (two ? 2 : 1)) + (crit ? Math.log10(critX() * (auto ? 1 : 1 + Math.max(0, heat.chain - 1) * .5)) : 0) + (auto ? 0 : Math.log10(comboX())));
   if (!auto) addHeat(1.4);
   gain(1, v); S.ct.click++;
   if (!auto) { S.runClicks++; const n = performance.now(); clicks = [...clicks, n].slice(-7); if (clicks.length === 7 && n - clicks[0] < 1000) secret(0); }
   if (mechKind() === 'spark' && uniOpen()) S.mech.v = Math.min(100, (S.mech.v || 0) + .5);
-  return { v, crit };
+  return { v, crit, two, chain: heat.chain };
 }
 let clickAcc = 0, achT = 0, histT = 0;
 export function tick(dt, off = false) {
   S.t += dt; S.runT += dt; S.prT += dt;
   if (S.buffs.length) S.buffs = S.buffs.filter(b => b.end > S.t);
-  flowRb(dt);
   if ((heat.idle += dt) > 1.2) heat.v = Math.max(0, heat.v - dt * 7);
   recalc();
   const eff = off ? offEff() : 1, lt = Math.log10(dt) + Math.log10(eff);
   for (let d = 1; d <= 26; d++) if (rate[d] > -Infinity && (!off || S.mgr[d])) gain(d, D.log(rate[d] + lt + (off && S.mgr[d]?.s === 2 ? .3 : 0)));
-  if (autoOn('click') && clickL > -Infinity) {
-    const n = autoCfg('click') * dt;
+  const ac = (autoOn('click') ? autoCfg('click') : 0) + g('autocl');
+  if (ac && clickL > -Infinity) {
+    const n = ac * dt;
     gain(1, D.log(clickL + Math.log10(n * eff * (1 + critC() * (critX() - 1))))); clickAcc += n; S.ct.click += Math.floor(clickAcc); clickAcc %= 1;
   }
   if (uniOpen() && (!off || autoOn('uni'))) { tickMech(dt); for (let u = 1; u <= S.u; u++) gainUc(u, D.log(ucRate(u) + lt)); }
@@ -717,6 +774,7 @@ export const offCap = () => (8 + g('offh')) * 3600;
 // Offline: nur automatisierte Abteilungen, Ketten und Automaten laufen, in Teilschritten gerechnet
 export function offline(sec) {
   recalc();
+  if (tg('aon')) { S.t += sec; return { sec, used: 0, gains: [], paused: [], uc: Z(), rb: 0, aon: true }; }
   const used = Math.min(sec, offCap()), before = S.res.map(x => x), ucb = ucOf(S.u), rb0 = S.rb, n = Math.max(1, Math.min(240, Math.ceil(used / 20)));
   const names = DEPTS.filter(d => S.unl[d.id] && S.mgr[d.id]), paused = DEPTS.filter(d => S.unl[d.id] && !S.mgr[d.id]);
   const tb = S.tot.map(x => x);

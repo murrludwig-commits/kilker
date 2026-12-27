@@ -33,17 +33,17 @@ test('Offline läuft nur, was automatisiert ist', () => {
   const before = s.res[2]; G.offline(400 * 3600); assert.ok(s.res[2].gt(before)); assert.equal(G.offline(1e6).used, 8 * 3600);
 });
 test('Wiedergeburt: +1 % und richtige Behalte-Regeln', () => {
-  const s = reset(s => { give(s, 1, 5.1); s.own[1][0] = 50; s.up.e1 = 3; s.unl[2] = 1; s.mgr[1] = { l: 1, s: 0 }; s.rs.e1 = 1; s.rel[0] = 4; });
+  const s = reset(s => { give(s, 1, 5.1); s.own[1][0] = 50; s.sk.l = [[3, 3, 3, 0, 0, 0]]; s.unl[2] = 1; s.mgr[1] = { l: 1, s: 0 }; s.rs.e1 = 1; s.rel[0] = 4; });
   assert.ok(G.rebirth()); assert.equal(s.rb, 1); assert.ok(Math.abs(10 ** G.rebirthLog(1, {}) - 1.01) < 1e-9);
-  assert.equal(s.own[1][0], 0); assert.deepEqual(s.up, {}); assert.ok(s.res[1].zero);
+  assert.equal(s.own[1][0], 0); assert.deepEqual(s.sk.l, []); assert.ok(s.res[1].zero);
   assert.ok(s.mgr[1] && s.unl[2] && s.rs.e1 && s.rel[0] === 4);
 });
 test('Prestige: Belohnungsstufen und vollständiger Reset', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(n => Math.round(10 ** G.prBase(n))), [2, 15, 100, 15000, 1e6, 1e9]);
-  const s = reset(s => { give(s, 1, 23); s.rb = 12; s.rt = { r0: 2 }; s.rs.e1 = 1; s.mgr[1] = { l: 1, s: 0 }; s.own[1][0] = 9; s.rel[0] = 4; s.unl[2] = 1; s.auto.up = { on: 1, cfg: 0 }; });
+  const s = reset(s => { give(s, 1, 23); s.rb = 12; s.rt = { w0: 2, a1: 1 }; s.rs.e1 = 1; s.mgr[1] = { l: 1, s: 0 }; s.own[1][0] = 9; s.rel[0] = 4; s.unl[2] = 1; s.auto.up = { on: 1, cfg: 0 }; });
   assert.ok(G.canPrestige()); assert.ok(G.prestige());
   assert.equal(s.pr, 1); assert.equal(s.rb, 0); assert.deepEqual([s.rt, s.rs, s.auto], [{}, {}, { up: { on: 1, cfg: 0 } }]); assert.ok(s.mgr[1], 'Zeile 1: Manager bleiben'); assert.ok(G.L() < 23 && s.own[1].every(x => !x), 'Urenergie und Anlagen zurückgesetzt'); assert.equal(s.unl[2], 0); assert.equal(s.rel[0], 4);
-  give(s, 1, 14); G.dirty(); G.recalc(); G.rebirth(); assert.equal(G.g('keepmgr'), 1, 'Prestige-Liste übersteht Wiedergeburt');
+  give(s, 1, 12); G.dirty(); G.recalc(); G.rebirth(); assert.equal(G.g('keepmgr'), 1, 'Prestige-Liste übersteht Wiedergeburt');
   give(s, 1, 120); s.rb = 50; assert.ok(G.prestige()); assert.ok(G.g('autorb') > 0 && G.g('keepmgr') > 0, 'Prestige-Liste übersteht Prestige und wächst');
 });
 test('genau drei Aufstiege je Universum, dann das nächste', () => {
@@ -99,30 +99,47 @@ test('Wiedergeburten: Kontostand geteilt durch Preis, ohne Obergrenze', () => {
   reset(s => give(s, 1, 5 + l(7.9))); assert.equal(G.rbGain(), 7);
   reset(s => give(s, 1, 10)); assert.equal(G.rbGain(), 1e5); G.S.res[1] = D.log(6); assert.equal(G.rbGain(), 10, 'ausgegebene Energie zählt nicht');
   reset(s => { s.res[1] = D.log(12); }); assert.equal(G.rbGain(), 0, 'Startenergie zählt nicht');
-  reset(s => { give(s, 1, 5); s.rt = { r0: 1, x2: 1 }; }); assert.equal(G.rbGain(), 2);
-  reset(s => { give(s, 1, 5 + l(3)); s.rt = { x2: 1, x5: 1, x10: 1, x100: 1 }; s.pr = 3; }); assert.equal(G.rbPaid(), 3); assert.equal(G.rbGain(), 3e6, 'alle Vervielfacher zusammen');
+  reset(s => { give(s, 1, 5); s.rt = { w0: 1, w1: 1 }; }); assert.equal(G.rbGain(), 2);
+  reset(s => { give(s, 1, 5 + l(3)); s.rt = { w1: 1, w3: 1, w5: 1, w7: 1 }; }); assert.equal(G.rbPaid(), 3); assert.equal(G.rbGain(), 3e4, 'alle Vervielfacher zusammen');
   const o = reset(s => { s.rt = { r2: 2 }; s.pt = { p19: 1 }; s.pp = D.of(5); s.pr = 1; }); assert.equal(o.rb, 9); assert.deepEqual(o.rt, {}, 'alte Knoten erstattet'); assert.ok(!('pt' in o) && !('pp' in o) && G.g('keepmgr') > 0, 'Prestigebaum durch Liste ersetzt');
   reset(s => { give(s, 1, 1e5); s.rb = 1e150; }); assert.ok(Number.isFinite(G.rbGain()) && Number.isFinite(G.rbPrice()));
 });
-test('Seelenstrom schreibt 10 % pro Sekunde ohne Reset gut, auch offline', () => {
-  const s = reset(s => { give(s, 1, 10); s.rt = { r11: 1 }; s.own[1][0] = 5; }); assert.equal(Math.round(G.rbPassive()), 1e4);
-  G.tick(1); assert.ok(Math.abs(s.rb - 1e4) < 200, String(s.rb)); assert.equal(s.own[1][0], 5); assert.ok(s.res[1].log10() >= 10);
-  assert.ok(G.rbGain() > 2e4, 'das Gutschreiben frisst die möglichen Wiedergeburten nicht auf'); assert.ok(G.offline(60).rb > 0);
-  reset(s => give(s, 1, 10)); G.tick(1); assert.equal(G.S.rb, 0, 'ohne Seelenstrom nichts');
-  const o = reset(s => { s.rt = { r11: 5 }; }); assert.equal(o.rt.r11, 1); assert.ok(o.rb > 0);
+test('Seelen und Seelenstrom sind vollständig entfernt', () => {
+  const s = reset(s => { give(s, 1, 10); s.pr = 12; }); G.tick(1); assert.equal(s.rb, 0, 'ohne Reset gibt es keine Wiedergeburten');
+  assert.ok(!RELICS.some(r => /seele/i.test(r.name))); for (const [l] of [G.TREES.rt, G.TREES.at]) assert.ok(!l.some(n => /seele|rbpas/i.test(n.name + n.fx))); for (let n = 1; n < 40; n++) assert.ok(!/seele|rbpas/i.test(JSON.stringify(G.prestigeRow(n))));
 });
 test('Bäume: jeder Vorgänger existiert und jeder Knoten ist erreichbar', () => {
-  for (const [list] of Object.values(G.TREES)) { const got = new Set(); for (let i = 0; i < 20; i++) for (const n of list) if (!n.req.length || n.req.some(r => got.has(r))) got.add(n.id); assert.equal(got.size, list.length); for (const n of list) for (const r of n.req) assert.ok(list.some(x => x.id === r), n.id + ' braucht ' + r); }
+  reset(s => { s.pr = 12; });
+  for (const [list] of [G.TREES.rt, G.TREES.at]) { assert.equal(new Set(list.map(n => n.id)).size, list.length); const got = new Set(); for (let i = 0; i < 40; i++) for (const n of list) if ((!n.req.length || n.req.some(r => got.has(r))) && (!n.hid || n.hid.every(r => got.has(r)))) got.add(n.id); assert.equal(got.size, list.length); for (const n of list) for (const r of [...n.req, ...(n.hid || []), ...(n.alt ? [n.alt] : [])]) assert.ok(list.some(x => x.id === r), n.id + ' braucht ' + r); }
 });
-test('Vollendete Seele: letzter Knoten, fünf Stufen, Urenergie ×10 und Wiedergeburten ×5 je Stufe', () => {
-  reset(s => { give(s, 1, 5); s.rt = { r28: 5 }; }); assert.equal(G.rbGain(), 3125); assert.ok(Math.abs(G.g('all') - 5) < .5); assert.ok(Math.abs(G.rbShare() - .01) < 1e-12);
-  const list = G.TREES.rt[0], last = list.find(n => n.id === 'r28'); assert.equal(last.max, 5); assert.ok(list.every(n => n === last || n.y < last.y));
+test('Wiedergeburtsbaum: Entweder-oder, verborgene Felder, Vergolden, Rabatt, Zurücksetzen, Aufteilungen', () => {
+  const s = reset(s => { s.pr = 1; s.rb = s.rbt = 1e90; s.rt = { w0: 1, b1: 1, b2: 1, b3: 1, b4: 1 }; }), N = id => G.TREES.rt[0].find(n => n.id === id);
+  assert.ok(G.buyNode('rt', 'b5')); assert.ok(!G.buyNode('rt', 'b6'), 'nur einer von zwei Wegen'); assert.ok(!G.nodeShown(N('b11'))); assert.ok(G.buyNode('rt', 'b7')); s.rt.b9 = 1; assert.ok(G.nodeShown(N('b11')));
+  assert.ok(G.buyNode('rt', 'w1')); G.recalc(); const g0 = G.g('rbn'); assert.ok(G.gild('w1')); G.recalc(); assert.ok(Math.abs(G.g('rbn') - g0 - Math.log10(2)) < 1e-9); assert.ok(!G.canGild(N('b7')) && !G.gild('w1'));
+  s.rt = { w1: 1 }; G.dirty(); G.recalc(); const c = G.nodeState('rt', N('b4')).cost; assert.ok(G.buyNode('rt', 'w2')); G.recalc(); assert.equal(G.nodeState('rt', N('b4')).cost, c / 2);
+  const q = reset(s => { s.rb = s.rbt = 1e5; }); for (const id of ['w0', 'w1', 'k1', 'k1', 'k2', 'g1']) { assert.ok(G.buyNode('rt', id), id); G.recalc(); } const rt = { ...q.rt }; assert.ok(q.rb < 1e5); G.saveLo(1); G.respec(); assert.equal(q.rb, 1e5); assert.deepEqual(q.rt, {}); assert.ok(G.loadLo(1)); assert.deepEqual(q.rt, rt); assert.equal(q.rb + q.rtp, 1e5);
+  assert.equal(reset().pr, 0); assert.ok(!N('z1a')); reset(s => { s.pr = 2; }); assert.ok(N('z2e') && !N('z3a'), 'je Prestige eine neue Wurzelreihe');
+});
+test('Schlüsselfelder: Schalter, Lieblingsanlage nur einmal, Startanlagen, Erinnerung, Glück und Rekord', () => {
+  let s = reset(s => { s.own[1][0] = 10; s.rt = { b9: 1, v5: 1 }; }); const p0 = G.prodE, sp = G.speed; s.tg.aon = 1; G.recalc(); assert.ok(Math.abs(G.prodE - p0 - Math.log10(20)) < 1e-6); s.mgr[1] = { l: 0, s: 0 }; assert.ok(G.offline(3600).aon && s.tot[1].zero, 'kein Offline-Ertrag'); s.tg.slow = 1; G.recalc(); assert.ok(Math.abs(G.speed - sp / 2) < 1e-9);
+  s = reset(s => { s.own[1] = [10, 10]; s.rt = { b7: 1 }; }); const a = G.prodE; assert.ok(G.setFav(1)); G.recalc(); assert.ok(G.prodE > a); assert.ok(!G.setFav(0)); assert.equal(s.fav, 1);
+  s = reset(s => { give(s, 1, 6); s.own[1] = [80, 7]; s.rt = { b2: 3 }; }); G.rebirth(); assert.deepEqual(s.own[1].slice(0, 3), [30, 7, 0]);
+  s = reset(s => { give(s, 1, 200); s.rb = s.rbt = 500; s.rt = { v9: 1, w1: 1, k1: 2 }; }); assert.ok(G.setMem('k1')); assert.ok(G.prestige()); assert.deepEqual(s.rt, { k1: 2 });
+  s = reset(s => { give(s, 1, 7); s.rt = { w4: 1 }; }); assert.equal(G.rbGain(), 150); G.rebirth(); give(s, 1, 6.5); G.recalc(); assert.ok(!G.rbRecord());
+  s = reset(s => { s.rt = { g8: 1 }; s.ct.run = 9; give(s, 1, 6); }); G.rebirth(); assert.equal(s.golden, 1);
+  s = reset(s => { s.own[1][0] = 10; s.rt = { k9: 1 }; }); G.heat.v = 0; G.heat.lock = 0; for (let i = 0; i < 160; i++) G.click(); assert.ok(s.buffs.some(b => b.two), 'Ekstase zündet zweimal');
+});
+test('Urenergie-Skilltree: endlos, öffnet Bahn für Bahn, jeder Durchlauf anders, beginnt bei jedem Reset neu', () => {
+  const s = reset(s => give(s, 1, 12)); assert.ok(G.skOpen(0) && !G.skOpen(1)); assert.ok(!G.buySk(1, 0)); for (const i of [0, 1, 2]) assert.ok(G.buySk(0, i)); assert.ok(G.skOpen(1)); assert.equal(G.skTop(), 1);
+  const n = G.runSk(); assert.ok(n > 20 && s.deep >= 5); const p = JSON.stringify(G.skRing(8)); give(s, 1, 8); G.rebirth(); assert.deepEqual(s.sk.l, []); assert.ok(s.deep >= 5, 'Rekordtiefe bleibt'); s.sk.s++; assert.notEqual(JSON.stringify(G.skRing(8)), p);
+  let gold = 0, gift = 0; for (let k = 0; k < 400; k++) { const r = G.skRing(k); assert.equal(r.length, 6); for (const x of r) { assert.ok(Number.isFinite(x.c) && x.max > 0); gold += x.gold; gift += x.gift; } if (k) assert.ok(r[0].c > G.skRing(k - 1)[0].c); } assert.ok(gold > 10 && gift > 10);
+  reset(s => { give(s, 1, 3000); s.ch.act = null; }); G.runSk(1, 5000); G.recalc(); assert.ok(Number.isFinite(G.L()));
 });
 test('Wiedergeburtsbaum kostet aktive Wiedergeburten samt Bonus', () => {
   const s = reset(s => { s.rb = 100; s.rbs = 100; }), p = G.rbPrice(), b = 10 ** G.rebirthLog(s.rb); assert.ok(Math.abs(b - 2) < 1e-9);
-  assert.ok(G.buyNode('rt', 'r0')); assert.equal(s.rb, 95); assert.ok(Math.abs(10 ** G.rebirthLog(s.rb) - 1.95) < 1e-9); assert.equal(G.rbPrice(), p, 'Preis sinkt nicht durch Ausgeben');
-  s.rb = 24; assert.ok(!G.buyNode('rt', 'x2')); s.rb = 25; assert.ok(G.buyNode('rt', 'x2')); assert.equal(s.rb, 0); assert.ok(G.rbEver() >= 100, 'zählt für Prestige weiter');
-  const old = G.fresh(); old.rb = 10; old.seeds = '40'; G.setState(old); assert.equal(G.S.rb, 50, 'alte Seelenfunken getauscht'); assert.ok(!('seeds' in G.S));
+  assert.ok(G.buyNode('rt', 'w0')); assert.equal(s.rb, 95); assert.ok(Math.abs(10 ** G.rebirthLog(s.rb) - 1.95) < 1e-9); assert.equal(G.rbPrice(), p, 'Preis sinkt nicht durch Ausgeben');
+  s.rb = 24; assert.ok(!G.buyNode('rt', 'w1')); s.rb = 25; assert.ok(G.buyNode('rt', 'w1')); assert.equal(s.rb, 0); assert.ok(G.rbEver() >= 100, 'zählt für Prestige weiter');
+  const old = G.fresh(); old.rb = 10; old.seeds = '40'; G.setState(old); assert.equal(G.S.rb, 50, 'frühere Baumwährung getauscht'); assert.ok(!('seeds' in G.S));
 });
 test('Prestige-Liste: jede Zeile anders, Auto-Wiedergeburt kommt mit Prestige 2', () => {
   for (let n = 1; n <= 60; n++) { const r = G.prestigeRow(n), q = G.prestigeRow(n + 1); assert.ok(r.name && r.fx !== q.fx && r.name !== q.name); assert.ok(G.prBase(n + 1) > G.prBase(n)); }
@@ -140,11 +157,12 @@ test('Eine Wiedergeburt kostet immer 100.000, egal wie viele man schon hat', () 
   assert.equal(G.rbPrice(), 5); assert.equal(G.rbGain(), 1640000);
   G.S.res[1] = G.S.tot[1] = D.log(30); assert.ok(Math.abs(Math.log10(G.rbGain()) - 25) < 1e-6, 'auch große Mengen genau Kontostand durch Preis');
 });
-test('Anlagen und Upgrades kaufen sich ab der ersten Wiedergeburt kostenlos von selbst', () => {
+test('Anlagen kaufen sich ab der ersten Wiedergeburt kostenlos, der Skilltree mit dem Feld Baumpfleger', () => {
   let s = reset(s => give(s, 1, 6)); assert.ok(!G.unlockAuto('b1') && !G.unlockAuto('up')); G.runAutos(); assert.equal(s.own[1][0], 0);
-  G.rebirth(); s = G.S; assert.ok(s.res[8].zero && G.unlockAuto('b1') && G.unlockAuto('up') && !G.unlockAuto('click')); give(s, 1, 8); s.best = 8; G.recalc();
+  G.rebirth(); s = G.S; assert.ok(s.res[8].zero && G.unlockAuto('b1') && !G.unlockAuto('up') && !G.unlockAuto('click')); s.rt.w0 = 1; s.rb = 20; assert.ok(G.buyNode('rt', 'a1')); assert.equal(s.auto.up.on, 1, 'läuft sofort'); give(s, 1, 8); G.recalc();
   const u = s.ct.up; G.runAutos(); assert.ok(s.own[1][0] > 0 && s.ct.up > u);
   give(s, 1, 23); s.rb = s.rbt = 50; s.auto.click = { on: 1, cfg: 0 }; s.auto.up.cfg = 1; assert.ok(G.prestige()); assert.deepEqual(G.S.auto, { b1: { on: 1, cfg: 2 }, up: { on: 1, cfg: 1 } });
+  s = reset(s => { s.rb = 1e6; s.rt = { a4: 1 }; }); assert.ok(G.buyNode('rt', 'a5')); assert.equal(G.autoCfg('rb'), 'x10', 'setzt nicht ständig zurück');
 });
 test('Prestige springt nicht: Wiedergeburtsbonus gebremst, einzigartige Relikte moderat, Naturgesetze entfernt', () => {
   const s = reset(s => { s.law = 3; s.laws = { 3: 1 }; s.offer = [1, 2, 4]; }); assert.ok(!('law' in s) && !('laws' in s) && !('offer' in s)); assert.ok(!G.breakdown('all').some(x => /gesetz/i.test(x[0])));

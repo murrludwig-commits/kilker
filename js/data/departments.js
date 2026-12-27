@@ -30,7 +30,7 @@ export const DEPTS = [
   T('Kp', 'Kosmische Phänomene', 'Anomalien', 80, 165, 17, 'evp', .04, ['Nordlicht', 'Gammablitz', 'Magnetar', 'Supernova', 'Vakuumzerfall', 'Kilonova', 'Kosmischer Sturm', 'Neuer Urknall'], [['com', 40], ['asc', 1], ['E', 164]], 'Macht Kometen und Ereignisse stärker.'),
   T('Ωx', 'Spezialabteilung Omega', 'Omegapartikel', 340, 195, 25, 'prm', .15, ['Versiegelte Tür', 'Namenloses Labor', 'Unmögliche Maschine', 'Traum des Kosmos', 'Das Letzte Wort', 'Vergessene Etage', 'Umgekehrter Turm', 'Der leere Thron'], [['sec', 3], ['asc', 2], ['E', 194]], 'Niemand weiß, wer sie eingerichtet hat.'),
 ].map((d, i) => ({ ...d, id: i + 1 }));
-setDeptNames(i => DEPTS[i - 1].name);
+setDeptNames(i => DEPTS[i - 1].name, i => DEPTS[0].prods[i - 1]);
 
 // Anlagen: Kosten (log10 relativ zu u), Kostenwachstum, Grundertrag pro Sekunde
 export const E_COST = [1, 2, 3.3, 4.8, 6.6, 9, 12.5, 17, 23, 31, 42, 57], E_BASE = [.12, 1, 14, 260, 7e3, 2e5, 6e6, 4e8, 1e11, 1e14, 1e18, 1e23], E_GROW = [1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19, 1.2, 1.21, 1.22, 1.23, 1.24];

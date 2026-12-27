@@ -4,7 +4,7 @@ const series = [ // key, Name, Text mit #, Schwellen
   ['E', 'Energiebändiger', 'Erzeuge 10^# Urenergie in einem Durchlauf', [3, 6, 9, 12, 16, 22, 30, 40, 55, 75, 100, 150, 220, 350, 600, 1000]],
   ['click', 'Fingerfertig', 'Klicke # Mal', [50, 500, 2500, 1e4, 5e4, 2e5, 1e6]],
   ['buy', 'Baumeister', 'Baue insgesamt # Anlagen', [25, 250, 1000, 5000, 2e4, 1e5, 5e5, 2e6]],
-  ['up', 'Verbesserer', 'Kaufe insgesamt # Upgradestufen', [10, 50, 200, 1000, 5000, 2e4]],
+  ['up', 'Verbesserer', 'Kaufe insgesamt # Skill- und Ausbaustufen', [10, 50, 200, 1000, 5000, 2e4]],
   ['unl', 'Abteilungsleiter', 'Schalte # Abteilungen frei', [3, 6, 8, 10, 13, 16, 20, 24, 26]],
   ['rel', 'Sammler', 'Entdecke # verschiedene Relikte', [1, 10, 25, 50, 80, 120, 160, 200, 250, 290, 312]],
   ['draw', 'Ausgräber', 'Ziehe # Relikte', [10, 100, 1000, 1e4, 1e5]],
