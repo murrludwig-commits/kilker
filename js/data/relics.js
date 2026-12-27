@@ -21,8 +21,8 @@ const NAMES = [
   'Erster Prestigestern|Sechster Prestigestern|Urstein des Aufstiegs|Krone des Ersten Lichts|Tor nach Kryon|Meisterbrief der Prüfungen|Sammlerauge|Tausendfache Seele|Schöpfersiegel|Ich war hier',
 ].map(s => s.split('|'));
 
-const POOL = ['all', 'res', 'click', 'd15', 'fus', 'dept', 'off', 'all', 'rbp', 'cost', 'prm', 'all', 'uni', 'mgr', 'd16', 'dept', 'ascm', 'seed', 'luck', 'all'];
-const DAMP = { luck: .15, off: .2, uni: .4, seed: .3, rbp: .5, fus: .5, mgr: .5, res: .6, d16: .6, d15: .8 }; // empfindliche Typen schwächer
+const POOL = ['all', 'res', 'click', 'd15', 'fus', 'dept', 'off', 'all', 'rbp', 'cost', 'prm', 'all', 'uni', 'mgr', 'd16', 'dept', 'ascm', 'rbn', 'luck', 'all'];
+const DAMP = { luck: .15, off: .2, uni: .4, rbn: .3, rbp: .5, fus: .5, mgr: .5, res: .6, d16: .6, d15: .8 }; // empfindliche Typen schwächer
 let n = 0;
 export const RELICS = NAMES.flatMap((list, r) => list.map((name, k) => {
   const id = n++, R = RARITIES[r];

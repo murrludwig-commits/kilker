@@ -19,7 +19,7 @@ export function fresh() {
     res: arr(27, Z), tot: arr(27, Z), own: arr(27, () => [0, 0, 0, 0, 0]), unl: arr(27, i => (i === 1 ? 1 : 0)),
     mgr: arr(27, () => null), du: arr(27, () => [0, 0, 0]), evo: arr(27, () => ({ p: 0, s: 0 })),
     up: {}, rs: {}, rt: {}, pt: {}, at: {}, rel: {}, dr: [0, 0, 0], pity: 0,
-    rb: 0, seeds: Z(), pr: 0, pp: Z(), asc: 0, ap: 0, u: 1,
+    rb: 0, rbt: 0, pr: 0, pp: Z(), asc: 0, ap: 0, u: 1,
     uc: {}, ut: {}, um: {}, tech: {}, mech: {}, ch: { done: {}, act: null },
     mc: arr(10, () => ({})), mb: arr(10, () => 0), rc: {}, cb: {}, chn: arr(12, () => ({ on: 0, b: 0, p: 0 })),
     auto: {}, msn: { n: 0, slots: [] }, ach: {}, sec: {}, ab: {}, buffs: [],
@@ -31,8 +31,12 @@ export function fresh() {
 }
 export let S = fresh();
 export const setState = s => { S = s;
-  for (const [t, cur] of [['rt', 'seeds'], ['pt', 'pp']]) for (const id in RETIRED[t]) if (S[t][id]) { const [c, f] = RETIRED[t][id]; for (let i = 0; i < S[t][id]; i++) S[cur] = S[cur].add(D.of(Math.ceil(c * f ** i))); delete S[t][id]; }
-  if (S.rt.r11 > 1) { for (let i = 1; i < S.rt.r11; i++) S.seeds = S.seeds.add(D.of(Math.ceil(15 * 1.7 ** i))); S.rt.r11 = 1; } // früher „Seelenschwarm“ mit fünf Stufen: überzählige erstatten
+  // Ältere Stände: entfernte Knoten erstatten, Seelenfunken (frühere Währung des Baums) eins zu eins in Wiedergeburten tauschen
+  const back = t => { let x = Z(); for (const id in RETIRED[t]) if (S[t][id]) { const [c, f] = RETIRED[t][id]; for (let i = 0; i < S[t][id]; i++) x = x.add(D.of(Math.ceil(c * f ** i))); delete S[t][id]; } return x; };
+  let sp = back('rt'); S.pp = S.pp.add(back('pt'));
+  if (S.rt.r11 > 1) { for (let i = 1; i < S.rt.r11; i++) sp = sp.add(D.of(Math.ceil(15 * 1.7 ** i))); S.rt.r11 = 1; }
+  if (S.seeds !== undefined) { sp = sp.add(D.of(S.seeds)); delete S.seeds; }
+  S.rbt = Math.max(S.rbt, S.rb, S.rbs); if (!sp.zero) S.rb = Math.min(1e300, S.rb + Math.floor(sp.num()));
   dirty(); recalc(); fillMissions(); };
 const listeners = [];
 export const on = f => listeners.push(f);
@@ -284,7 +288,7 @@ export function buyRs(id) {
 }
 
 // ───────── Fertigkeitsbäume
-export const TREES = { rt: [REBIRTH_TREE, 'seeds'], pt: [PRESTIGE_TREE, 'pp'], at: [ASC_TREE, 'ap'] };
+export const TREES = { rt: [REBIRTH_TREE, 'rb'], pt: [PRESTIGE_TREE, 'pp'], at: [ASC_TREE, 'ap'] };
 export function nodeState(tree, n) {
   const l = S[tree][n.id] || 0, open = !n.req.length || n.req.some(r => S[tree][r]), full = n.max && l >= n.max;
   const cost = Math.ceil(n.cost * n.inc ** l), have = S[TREES[tree][1]];
@@ -293,7 +297,7 @@ export function nodeState(tree, n) {
 export function buyNode(tree, id) {
   const [list, cur] = TREES[tree], n = list.find(x => x.id === id), s = nodeState(tree, n);
   if (!s.ok) return false;
-  S[cur] = tree === 'at' ? S[cur] - s.cost : S[cur].sub(D.of(s.cost));
+  S[cur] = tree === 'pt' ? S[cur].sub(D.of(s.cost)) : Math.max(0, S[cur] - s.cost); // im Wiedergeburtsbaum schwindet damit auch der Bonus
   S[tree][id] = s.l + 1; dirty();
   return true;
 }
@@ -581,9 +585,9 @@ function checkAch() {
 // ───────── Resets
 export const RB0 = 5; // erste Wiedergeburt: 100.000 Urenergie
 // Eine Wiedergeburt hat einen Preis (log10 Urenergie). Alle bezahlbaren gibt es sofort, ohne Obergrenze.
-// Der Preis richtet sich nach dem Bestand beim letzten Reset. Der Seelenstrom hebt ihn im Durchlauf erst ab dem Hundertfachen an,
+// Der Preis richtet sich nach allen in diesem Prestige erhaltenen Wiedergeburten beim letzten Reset, auch ausgegebenen. Der Seelenstrom hebt ihn im Durchlauf erst ab dem Hundertfachen an,
 // sonst würde das Gutschreiben die übrigen möglichen Wiedergeburten sofort auffressen.
-export const rbPrice = () => { const x = Math.log10(1 + Math.max(S.rbs, S.rb / 100) / 100); return RB0 + 2 * x + x * x / 20 + x ** 3 / 2000 - g('rbc'); };
+export const rbPrice = () => { const x = Math.log10(1 + Math.max(S.rbs, S.rbt / 100) / 100); return RB0 + 2 * x + x * x / 60 + x ** 3 / 8000 - g('rbc'); };
 export const rbMoney = () => Math.min(S.res[1].log10(), L()); // Kontostand; geschenkte Startenergie zählt nicht
 // Bis 1 Milliarde auf einmal gilt genau Kontostand / Preis, darüber wächst die Menge langsamer (sonst sprengt sie später jede Zahl)
 const RB_SOFT = 9;
@@ -594,9 +598,8 @@ export const rbGain = () => Math.floor(rbPaid() * rbMult() * (1 + 1e-9));
 export const rbPassive = () => (S.ch.act ? 0 : Math.min(1, g('rbpas')) * rbGain()); // pro Sekunde
 function flowRb(dt) { // Seelenstrom: schreibt laufend einen Anteil gut, Energie und Durchlauf bleiben
   const p = Math.min(.99, g('rbpas')), n = p ? rbGain() : 0; if (!n) return;
-  S.rbf += n * (1 - (1 - p) ** dt); const k = Math.floor(S.rbf); if (k >= 1) { S.rbf = k < 1e15 ? S.rbf - k : 0; S.rb = Math.min(1e300, S.rb + k); S.ct.rb = Math.min(1e300, S.ct.rb + k); dirty(); }
+  S.rbf += n * (1 - (1 - p) ** dt); const k = Math.floor(S.rbf); if (k >= 1) { S.rbf = k < 1e15 ? S.rbf - k : 0; S.rb = Math.min(1e300, S.rb + k); S.rbt = Math.min(1e300, S.rbt + k); S.ct.rb = Math.min(1e300, S.ct.rb + k); dirty(); }
 }
-export const seedGain = () => { const n = rbGain(); return n ? D.of(Math.floor(((Math.log10(1 + n) * 1.5) ** 1.5 + (L() / 10) ** 2 + 1) * 10 ** g('seed'))) : Z(); };
 function resetRun() { // was eine Wiedergeburt zurücksetzt
   const keep = [7, 8, 15, 16];
   for (let d = 1; d <= 26; d++) { if (!keep.includes(d)) S.res[d] = Z(); S.tot[d] = Z(); S.own[d] = [0, 0, 0, 0, 0]; S.du[d] = [0, 0, 0]; S.evo[d] = { p: 0, s: 0 }; }
@@ -607,30 +610,30 @@ function resetRun() { // was eine Wiedergeburt zurücksetzt
 let rbTimes = [];
 export function rebirth(auto = false) {
   const n = rbGain(); if (!n) return false;
-  const s = seedGain();
-  S.rb = S.rbs = Math.min(1e300, S.rb + n); S.ct.rb = Math.min(1e300, S.ct.rb + n); S.seeds = S.seeds.add(s);
+  S.rb = Math.min(1e300, S.rb + n); S.rbt = S.rbs = Math.min(1e300, S.rbt + n); S.ct.rb = Math.min(1e300, S.ct.rb + n);
   rbTimes = [...rbTimes, S.t].slice(-3); if (rbTimes.length === 3 && S.t - rbTimes[0] < 60) secret(11);
-  resetRun(); if (!auto) offerLaws(); dirty(); recalc(); emit('rebirth', { n, s });
+  resetRun(); if (!auto) offerLaws(); dirty(); recalc(); emit('rebirth', { n });
   return true;
 }
 // Anforderungen (log10 Urenergie), mit tests/sim.js kalibriert
-const PR_REQ = [[22, 82, 115, 137, 151, 161, 172], [155, 194, 208, 224, 236, 248, 257, 264], [203, 264, 270, 277, 284, 291, 299, 307, 315]];
+const PR_REQ = [[22, 82, 112, 128, 144, 160, 178], [168, 210, 224, 234, 241, 248, 255, 262], [212, 268, 276, 282, 289, 296, 304, 312, 320]];
 // Kosmische Geduld: Anforderungen sinken mit der Zeit im aktuellen Prestige-Durchlauf, damit niemand feststeckt
 export const patience = () => 1 - Math.min(.3, Math.max(0, S.prT / 3600 - 2) * .015);
 const reqBase = n => {
   const t = PR_REQ[S.asc];
   if (t) return n < t.length ? t[n] : t[t.length - 1] + (n - t.length + 1) * 9;
   const u = S.u, a = S.asc - 3 * (u - 1);
-  return .97 * (208 + 15 * u + 14 * u * u + .12 * u ** 3 + (9 + 2 * u) * a + (n ? 45 + 4 * u + n * (6.5 + .4 * u) : 0));
+  return .97 * (200 + 15 * u + 16 * u * u + .12 * u ** 3 + (9 + 2 * u) * a + (n ? 50 + 4 * u + n * (6.5 + .4 * u) : 0));
 };
 export const prReq = (n = S.pr) => reqBase(n) * patience();
+export const rbEver = () => Math.max(S.rb, S.rbt); // in diesem Prestige erhalten, auch schon ausgegebene
 export const prNeedRb = () => 10 * (S.pr + 1);
 export const CAL = { free: false }; // nur für die Kalibrierung im Simulator
-export const canPrestige = () => !S.ch.act && (CAL.free || L() >= prReq()) && S.rb >= prNeedRb();
+export const canPrestige = () => !S.ch.act && (CAL.free || L() >= prReq()) && rbEver() >= prNeedRb();
 export const ppGain = () => D.of(Math.floor((3 + 2 * S.pr + Math.max(0, L() - prReq()) / 12) * 10 ** g('pp')));
 function resetPrestige() {
   const k = { m: has('keepmgr'), a: has('keepauto'), r: has('keeprs'), u: has('keepunl'), c: has('keepmc') };
-  S.rb = S.rbs = 0; S.rbf = 0; S.seeds = Z(); S.rt = {}; S.up = {}; dirty();
+  S.rb = S.rbs = S.rbt = 0; S.rbf = 0; S.rt = {}; S.up = {}; dirty();
   for (const d of [7, 8, 15, 16]) S.res[d] = Z();
   if (!k.m) S.mgr = arr(27, () => null);
   if (!k.a) S.auto = {};

@@ -5,7 +5,7 @@ const pages = ['home', 'prod', 'dept', 'up', 'mach', 'auto', 'rs', 'relic', 'goa
 const fail = []; const ok = (c, m) => { if (!c) fail.push(m); console.log((c ? 'ok   ' : 'FEHL ') + m); };
 // fortgeschrittener Spielstand für die Ansicht
 const boost = () => { const { G, go } = EU, s = G.fresh(), D = s.res[0].constructor; for (let d = 1; d <= 26; d++) { if (d <= 23) s.unl[d] = 1; if (d <= 23) { s.own[d] = [220, 180, 120, 60, 30]; s.res[d] = s.tot[d] = D.log(d === 1 ? 92 : 9 + d / 3); } if (d < 12) s.mgr[d] = { l: 3, s: 0 }; }
-  s.rb = 312; s.ct.rb = 340; s.pr = 2; s.ct.pr = 5; s.asc = 1; s.ap = 3; s.seeds = D.log(4); s.pp = D.log(2); s.uc = { 1: D.log(5) }; s.ut = { 1: D.log(6) }; s.um = { 1: [12, 5, 0, 0] }; s.best = 95; s.rt = { r0: 3, r1: 2, x2: 1 }; s.pt = { p0: 1 }; s.rs = { e1: 3, e2: 1, m1: 2, t1: 1, k1: 3, z1: 1, z2: 1, e3: 1 }; s.sec = { 0: 1 };
+  s.rb = 312; s.ct.rb = 340; s.pr = 2; s.ct.pr = 5; s.asc = 1; s.ap = 3; s.pp = D.log(2); s.uc = { 1: D.log(5) }; s.ut = { 1: D.log(6) }; s.um = { 1: [12, 5, 0, 0] }; s.best = 95; s.rt = { r0: 3, r1: 2, x2: 1 }; s.pt = { p0: 1 }; s.rs = { e1: 3, e2: 1, m1: 2, t1: 1, k1: 3, z1: 1, z2: 1, e3: 1 }; s.sec = { 0: 1 };
   for (let i = 0; i < 180; i++) s.rel[(i * 7) % 290] = 1 + i % 9; s.mc[0] = { 1: 4, 3: 1 }; s.mc[4] = { 2: 2 }; s.auto = { click: { on: 1, cfg: 0 }, b1: { on: 1, cfg: 2 } }; s.up = { c1: 12, e1: 20, e2: 8 }; s.hist = Array.from({ length: 90 }, (_, i) => (i % 31) * 1.6 + i / 3); s.set.confirm = 1; G.setState(s); go('home'); };
 (async () => {
   const srv = spawn('node', [__dirname + '/serve.js'], { env: { ...process.env, PORT } }); await new Promise(r => srv.stdout.once('data', r));

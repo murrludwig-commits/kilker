@@ -28,7 +28,7 @@ export const UPGRADES = [
   U('a2', 'Automatisierung', 'Schwarmsteuerung', 'd8*2', 7, 4, 12, 50),
   U('l1', 'Relikte', 'Goldener Pinsel', 'luck+0.05', 16, 3, 5, 40),
   U('l2', 'Relikte', 'Ausgrabungslizenz', 'd16*1.5', 6, 5, 14),
-  U('s1', 'Reset-Boni', 'Seelenanker', 'seed+0.1', 9, 4, 8, 50, ['rb', 1]),
+  U('s1', 'Reset-Boni', 'Seelenanker', 'rbn+0.1', 9, 4, 8, 50, ['rb', 1]),
   U('s2', 'Reset-Boni', 'Prestigeglanz', 'prm*1.5', 12, 4, 40, 40, ['pr', 1]),
   U('s3', 'Reset-Boni', 'Aufstiegswind', 'ascm*1.5', 24, 4, 50, 40, ['asc', 1]),
   U('u1', 'Universum', 'Weltenbrücke', 'uni+0.1', 13, 4, 10, 100, ['pr', 2]),
@@ -48,7 +48,7 @@ export const COMBOS = [
 export const CHAINS = [
   ['Kernsynthese', [2, 3], 'all+0.1'], ['Wasserkreislauf', [3, 4], 'd5+0.2 d15+0.1'], ['Kunststofflinie', [4, 5], 'res+0.05'], ['Sternstahl', [5, 6], 'fus+0.05'],
   ['Roboterwerk', [6, 7], 'mgr+0.05 d8+0.1'], ['Mondkolonie', [7, 9], 'all+0.15'], ['Sonnensegel', [9, 10], 'speed+0.004'], ['Galaktischer Handel', [10, 11], 'all+0.2 cost+0.1'],
-  ['Hawking-Ernte', [11, 12], 'seed+0.03'], ['Raumzeitweberei', [12, 13], 'all+0.3'], ['Genesis-Projekt', [21, 9], 'res+0.15'], ['Portalnetz', [14, 24], 'uni+0.05'],
+  ['Hawking-Ernte', [11, 12], 'rbn+0.03'], ['Raumzeitweberei', [12, 13], 'all+0.3'], ['Genesis-Projekt', [21, 9], 'res+0.15'], ['Portalnetz', [14, 24], 'uni+0.05'],
 ].map(([name, inp, fx], i) => ({ id: i, name, inp, fx }));
 
 // Maschinenwerkstatt: drei gleiche Maschinen verschmelzen zur nächsten Stufe
@@ -82,6 +82,6 @@ export const LAWS = [
   ['Sparsames All', 'Anlagen kosten ein Tausendstel, Urenergie halbiert', 'cost*1000 all*0.5', 172], ['Denkerlauf', 'Forschungspunkte ×6, Urenergie −30 %', 'd15*6 all*0.7', 200], ['Goldgräber', 'Reliktstaub ×5, Reliktglück +50 %', 'd16*5 luck+0.5', 300],
   ['Zeitraffer', 'Alles läuft 50 % schneller', 'speed*1.5', 248], ['Kettenbrief', 'Ketten wirken dreifach, Ressourcen +50 %', 'chn+2 res*1.5', 96], ['Einsame Energie', 'Energieproduktion ×8, andere Ressourcen −70 %', 'all*8 res*0.3', 38],
   ['Alles hängt zusammen', 'Synergien aller Abteilungen +30 %', 'syn=0.3', 130], ['Würfelnder Gott', 'Kritische Chance +25 %, Multiplikator +10', 'crit=0.25 critx=10', 355], ['Kometenregen', 'Kometen viermal so oft und 50 % stärker', 'ev=3 evp+0.5', 28],
-  ['Seelenlauf', 'Doppelte Seelenfunken, Urenergie halbiert', 'seed*2 all*0.5', 280], ['Fabrikherz', 'Maschinenteile und Steuerkerne ×5', 'd7*5 d8*5', 210], ['Rohstoffrausch', 'Alle Ressourcen ×4', 'res*4', 112],
+  ['Seelenlauf', 'Doppelt so viele Wiedergeburten, Urenergie halbiert', 'rbn*2 all*0.5', 280], ['Fabrikherz', 'Maschinenteile und Steuerkerne ×5', 'd7*5 d8*5', 210], ['Rohstoffrausch', 'Alle Ressourcen ×4', 'res*4', 112],
   ['Glühender Kern', 'Kernfunken doppelt so oft, Ekstase 15 Sekunden länger', 'orb=1 eks=15', 8], ['Alles oder nichts', 'Urenergie ×15, offline fast kein Ertrag', 'all*15 off*0.1', 322],
 ].map(([name, text, fx, hue], id) => ({ id, name, text, fx, hue }));

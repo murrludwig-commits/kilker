@@ -36,7 +36,7 @@ test('Wiedergeburt: +1 % und richtige Behalte-Regeln', () => {
   const s = reset(s => { give(s, 1, 5.1); s.own[1][0] = 50; s.up.e1 = 3; s.unl[2] = 1; s.mgr[1] = { l: 1, s: 0 }; s.rs.e1 = 1; s.rel[0] = 4; });
   assert.ok(G.rebirth()); assert.equal(s.rb, 1); assert.ok(Math.abs(10 ** G.rebirthLog(1, {}) - 1.01) < 1e-9);
   assert.equal(s.own[1][0], 0); assert.deepEqual(s.up, {}); assert.ok(s.res[1].zero);
-  assert.ok(s.mgr[1] && s.unl[2] && s.rs.e1 && s.rel[0] === 4); assert.ok(!s.seeds.zero);
+  assert.ok(s.mgr[1] && s.unl[2] && s.rs.e1 && s.rel[0] === 4);
 });
 test('Prestige: Belohnungsstufen und vollständiger Reset', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(n => Math.round(10 ** G.prBase(n))), [2, 15, 100, 15000, 1e6, 1e9]);
@@ -108,7 +108,7 @@ test('Wiedergeburten: Kontostand geteilt durch Preis, ohne Obergrenze', () => {
   reset(s => { s.res[1] = D.log(12); }); assert.equal(G.rbGain(), 0, 'Startenergie zählt nicht');
   reset(s => { give(s, 1, 5); s.rt = { r0: 1, x2: 1 }; }); assert.equal(G.rbGain(), 2);
   reset(s => { give(s, 1, 5 + l(3)); s.rt = { x2: 1, x5: 1, x10: 1, x100: 1 }; s.pt = { y2: 1, y5: 1, y10: 1, y100: 1 }; }); assert.equal(G.rbPaid(), 3); assert.equal(G.rbGain(), 3e8, 'alle Vervielfacher zusammen');
-  const o = reset(s => { s.rt = { r2: 2 }; s.pt = { p19: 1 }; }); assert.equal(o.seeds.num(), 9); assert.equal(o.pp.num(), 20); assert.deepEqual([o.rt, o.pt], [{}, {}], 'alte Knoten erstattet');
+  const o = reset(s => { s.rt = { r2: 2 }; s.pt = { p19: 1 }; }); assert.equal(o.rb, 9); assert.equal(o.pp.num(), 20); assert.deepEqual([o.rt, o.pt], [{}, {}], 'alte Knoten erstattet');
   reset(s => { give(s, 1, 1e5); s.rb = 1e150; }); assert.ok(Number.isFinite(G.rbGain()) && Number.isFinite(G.rbPrice()));
 });
 test('Seelenstrom schreibt 10 % pro Sekunde ohne Reset gut, auch offline', () => {
@@ -116,7 +116,7 @@ test('Seelenstrom schreibt 10 % pro Sekunde ohne Reset gut, auch offline', () =>
   G.tick(1); assert.ok(Math.abs(s.rb - 1e4) < 200, String(s.rb)); assert.equal(s.own[1][0], 5); assert.ok(s.res[1].log10() >= 10);
   assert.ok(G.rbGain() > 2e4, 'das Gutschreiben frisst die möglichen Wiedergeburten nicht auf'); assert.ok(G.offline(60).rb > 0);
   reset(s => give(s, 1, 10)); G.tick(1); assert.equal(G.S.rb, 0, 'ohne Seelenstrom nichts');
-  const o = reset(s => { s.rt = { r11: 5 }; }); assert.equal(o.rt.r11, 1); assert.ok(!o.seeds.zero);
+  const o = reset(s => { s.rt = { r11: 5 }; }); assert.equal(o.rt.r11, 1); assert.ok(o.rb > 0);
 });
 test('Bäume: jeder Vorgänger existiert und jeder Knoten ist erreichbar', () => {
   for (const [list] of Object.values(G.TREES)) { const got = new Set(); for (let i = 0; i < 20; i++) for (const n of list) if (!n.req.length || n.req.some(r => got.has(r))) got.add(n.id); assert.equal(got.size, list.length); for (const n of list) for (const r of n.req) assert.ok(list.some(x => x.id === r), n.id + ' braucht ' + r); }
@@ -124,4 +124,10 @@ test('Bäume: jeder Vorgänger existiert und jeder Knoten ist erreichbar', () =>
 test('Vollendete Seele: letzter Knoten, fünf Stufen, Urenergie ×10 und Wiedergeburten ×5 je Stufe', () => {
   reset(s => { give(s, 1, 5); s.rt = { r28: 5 }; }); assert.equal(G.rbGain(), 3125); assert.ok(Math.abs(G.g('all') - 5) < .5); assert.ok(Math.abs(G.rbShare() - .01) < 1e-12);
   const list = G.TREES.rt[0], last = list.find(n => n.id === 'r28'); assert.equal(last.max, 5); assert.ok(list.every(n => n === last || n.y < last.y));
+});
+test('Wiedergeburtsbaum kostet aktive Wiedergeburten samt Bonus', () => {
+  const s = reset(s => { s.rb = 100; s.rbs = 100; }), p = G.rbPrice(), b = 10 ** G.rebirthLog(s.rb); assert.ok(Math.abs(b - 2) < 1e-9);
+  assert.ok(G.buyNode('rt', 'r0')); assert.equal(s.rb, 95); assert.ok(Math.abs(10 ** G.rebirthLog(s.rb) - 1.95) < 1e-9); assert.equal(G.rbPrice(), p, 'Preis sinkt nicht durch Ausgeben');
+  s.rb = 24; assert.ok(!G.buyNode('rt', 'x2')); s.rb = 25; assert.ok(G.buyNode('rt', 'x2')); assert.equal(s.rb, 0); assert.ok(G.rbEver() >= 100, 'zählt für Prestige weiter');
+  const old = G.fresh(); old.rb = 10; old.seeds = '40'; G.setState(old); assert.equal(G.S.rb, 50, 'alte Seelenfunken getauscht'); assert.ok(!('seeds' in G.S));
 });
