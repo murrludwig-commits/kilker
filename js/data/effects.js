@@ -5,7 +5,7 @@ import { fmt, pct } from '../num.js';
 
 export const MULT = { // werden als log10 aufsummiert
   all: 'Urenergie-Produktion', res: 'Ressourcen aller Abteilungen', click: 'Klickkraft', cost: 'Anlagenkosten geteilt durch',
-  ucost: 'Upgradekosten geteilt durch', rcost: 'Forschungskosten geteilt durch', pp: 'Prestigekerne', uni: 'Universumswährungen',
+  ucost: 'Upgradekosten geteilt durch', rcost: 'Forschungskosten geteilt durch', pp: 'Prestigepunkte', uni: 'Universumswährungen',
   fus: 'Maschinenwirkung', mgr: 'Managerwirkung', luck: 'Reliktglück', speed: 'Spielgeschwindigkeit', off: 'Offline-Ertrag',
   rbp: 'Wiedergeburtsbonus', rbc: 'Wiedergeburtspreis geteilt durch', rbn: 'Erhaltene Wiedergeburten', prm: 'Prestige-Multiplikator', ascm: 'Aufstiegsbonus', evp: 'Ereignisstärke', chn: 'Kettenwirkung', msn: 'Missionsbelohnung',
 };

@@ -131,3 +131,7 @@ test('Wiedergeburtsbaum kostet aktive Wiedergeburten samt Bonus', () => {
   s.rb = 24; assert.ok(!G.buyNode('rt', 'x2')); s.rb = 25; assert.ok(G.buyNode('rt', 'x2')); assert.equal(s.rb, 0); assert.ok(G.rbEver() >= 100, 'zählt für Prestige weiter');
   const old = G.fresh(); old.rb = 10; old.seeds = '40'; G.setState(old); assert.equal(G.S.rb, 50, 'alte Seelenfunken getauscht'); assert.ok(!('seeds' in G.S));
 });
+test('Prestigebaum kostet Prestigepunkte, Prestiges und Multiplikator bleiben', () => {
+  const s = reset(s => { s.pr = 4; s.ct.pr = 4; s.pp = D.of(10); }), m = G.prestigeLog(s.pr);
+  assert.ok(G.buyNode('pt', 'p0')); assert.equal(s.pp.num(), 9); assert.equal(s.pr, 4); assert.equal(G.prestigeLog(s.pr), m);
+});
