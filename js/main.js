@@ -5,7 +5,7 @@ import * as SV from './save.js';
 import * as C from './ui/cosmos.js';
 import * as FX from './ui/fx.js';
 import * as SFX from './ui/sfx.js';
-import { ui, PAGES, NAV, GROUPS, groupOf, pageOpen, subnav, subKey, top, topKey, nav, coreInfo, coreKey, lawChoice, relicInfo, oddsHtml } from './ui/pages.js';
+import { ui, PAGES, NAV, GROUPS, groupOf, subnav, subKey, top, topKey, nav, coreInfo, coreKey, lawChoice, relicInfo, oddsHtml } from './ui/pages.js';
 import { $, View, toast, dialog, esc } from './ui/core.js';
 import { DEPTS } from './data/departments.js';
 import { LAWS, MACHINES, CHAINS, UPGRADES } from './data/upgrades.js';
@@ -38,7 +38,7 @@ function go(p) {
   if (!PAGES[p]) return;
   ui.page = p; lastTab[groupOf(p)[0]] = p; document.body.dataset.page = p; if ($('#dlg').open) $('#dlg').close();
   redraw(); const pe = $('#page'); pe.classList.remove('enter'); void pe.offsetWidth; pe.classList.add('enter'); setTimeout(() => pe.classList.remove('enter'), 700); pe.scrollTop = 0; scrollTo(0, 0);
-  const n = Date.now(); tour = [...tour.filter(x => n - x[1] < 20000 && x[0] !== p), [p, n]]; if (tour.length >= 10 && NAV.every(([id]) => !pageOpen(id) || tour.some(x => x[0] === id))) G.secret(7);
+  const n = Date.now(); tour = [...tour.filter(x => n - x[1] < 20000 && x[0] !== p), [p, n]]; if (tour.length === NAV.length) G.secret(7);
 }
 const ask = (title, html, yes, f, bad) => (G.S.set.confirm || bad ? dialog(title, html, [['Abbrechen', null], [yes, f, bad ? 'bad' : 'hot']]) : f());
 
@@ -49,7 +49,7 @@ const reset = (kind, f, text) => { SFX.play('reset'); FX.sequence(kind, universe
 // ───────── Aktionen (data-a="name|arg|arg")
 let titleHits = 0;
 const A = {
-  go, grp: g => { const list = GROUPS.find(x => x[0] === g)[3]; go(lastTab[g] && pageOpen(lastTab[g]) ? lastTab[g] : list.find(pageOpen)); },
+  go, grp: g => { const list = GROUPS.find(x => x[0] === g)[3]; go(lastTab[g] || list[0]); },
   title: () => { if (++titleHits === 13) G.secret(1); }, amt: v => { G.S.set.amt = isNaN(v) ? v : +v; redraw(); },
   open: d => { ui.dept = +d; go('prod'); }, buy: (d, i) => G.buyProd(+d, +i, G.S.set.amt), allprod: d => { let n = 0; for (let i = 4; i >= 0; i--) n += G.buyProd(+d, i, 'max', .3); for (let i = 4; i >= 0; i--) n += G.buyProd(+d, i, 'max', .9); toast(n ? fmtInt(n) + ' Anlagen gebaut' : 'Dafür reichen die Mittel noch nicht'); },
   mgr: d => G.hireMgr(+d), spec: d => G.cycleMgr(+d), du: (d, i) => G.buyDu(+d, +i), evo: (d, p) => { const r = G.evolve(+d, +p); if (r) C.burst(); return r; },
