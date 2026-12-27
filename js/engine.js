@@ -24,13 +24,15 @@ export function fresh() {
     mc: arr(10, () => ({})), mb: arr(10, () => 0), rc: {}, cb: {}, chn: arr(12, () => ({ on: 0, b: 0, p: 0 })),
     auto: {}, msn: { n: 0, slots: [] }, ach: {}, sec: {}, ab: {}, buffs: [],
     ct: { click: 0, buy: 0, up: 0, draw: 0, com: 0, chain: 0, rs: 0, fuse: 0, evo: 0, rb: 0, pr: 0, ch: 0, unl: 1, orb: 0, eks: 0 }, runClicks: 0, runT: 0, prT: 0,
-    law: -1, offer: [], reroll: 0, laws: {}, step: 0,
+    rbf: 0, rbs: 0, law: -1, offer: [], reroll: 0, laws: {}, step: 0,
     best: 0, life: Z(), hist: [],
     set: { num: 'suffix', q: 2, amt: 1, custom: 25, confirm: 1, float: 1, cloud: 1, snd: 1 },
   };
 }
 export let S = fresh();
-export const setState = s => { S = s; dirty(); recalc(); fillMissions(); };
+export const setState = s => { S = s;
+  if (S.rt.r11 > 1) { for (let i = 1; i < S.rt.r11; i++) S.seeds = S.seeds.add(D.of(Math.ceil(15 * 1.7 ** i))); S.rt.r11 = 1; } // früher „Seelenschwarm“ mit fünf Stufen: überzählige erstatten
+  dirty(); recalc(); fillMissions(); };
 const listeners = [];
 export const on = f => listeners.push(f);
 const emit = (type, data) => listeners.forEach(f => f(type, data));
@@ -485,7 +487,7 @@ export const AUTOS = [
   { id: 'uni', name: 'Weltenverwalter', text: 'Universumsmaschinen und -mechanik arbeiten auch offline', c: 4.5, need: ['pr', 1] },
   { id: 'com', name: 'Kometennetz', text: 'Fängt Kometen automatisch', c: 5 },
   { id: 'ab', name: 'Reflexsteuerung', text: 'Setzt bereite Fähigkeiten ein', c: 5.4 },
-  { id: 'rb', name: 'Auto-Wiedergeburt', text: 'Vollzieht Wiedergeburten ab der eingestellten Mindestzahl', c: 3, flag: 'autorb', cfg: 'Mindestens', opts: [[1, '1'], [5, '5'], [25, '25'], [100, '100'], [500, '500'], [2500, '2.500']] },
+  { id: 'rb', name: 'Auto-Wiedergeburt', text: 'Vollzieht Wiedergeburten ab der eingestellten Mindestzahl', c: 3, flag: 'autorb', cfg: 'Mindestens', opts: [[1, '1'], [5, '5'], [25, '25'], [100, '100'], [500, '500'], [2500, '2.500'], [1e5, '100.000'], [1e7, '10 Mio'], [1e10, '10 Mrd'], [1e15, '1 Brd']] },
   { id: 'pr', name: 'Auto-Prestige', text: 'Vollzieht Prestige nach Mindestdauer des Durchlaufs', c: 4, flag: 'autopr', cfg: 'Frühestens nach', opts: [[60, '1 Min'], [600, '10 Min'], [3600, '1 Std'], [14400, '4 Std']] },
   ...DEPTS.map(d => ({ id: 'b' + d.id, dept: d.id, name: `Einkauf ${d.name}`, text: 'Kauft Anlagen dieser Abteilung', c: 1 + d.id * .17, cfg: 'Budget', opts: SH })),
 ];
@@ -511,7 +513,7 @@ export function runAutos(off = false, all = false) {
   if (go('relic')) for (const c of [0, 1]) if (chestOpen(c)) { const k = Math.min(100, maxBuy(CH[c][0], CH[c][1], S.dr[c], chestCur(c).log10() + Math.log10(sh('relic') * .2))); if (k > 0) draw(c, k); }
   if (go('ab') && !off) for (const a of ABILITIES) useAbility(a.id);
   if (off || all) return;
-  if (autoOn('rb') && has('autorb') && rbGain() >= Math.min(autoCfg('rb'), bulk())) rebirth(true);
+  if (autoOn('rb') && has('autorb') && rbGain() >= autoCfg('rb')) rebirth(true);
   if (autoOn('pr') && has('autopr') && S.prT > autoCfg('pr') && canPrestige() && !canAscend()) { prestige(); pickLaw(S.offer[0]); }
 }
 
@@ -568,7 +570,7 @@ function checkAch() {
   for (const a of ACHS) if (!S.ach[a.id] && metric(a.key) >= a.v) { S.ach[a.id] = 1; dirty(); emit('ach', a); }
   if (S.ct.ch >= 9) unique(5);
   if (relDistinct() >= 200) unique(6);
-  if (S.ct.rb >= 1000) unique(7);
+  if (S.ct.rb >= 1e6) unique(7);
   if (S.t >= 86400) unique(9);
   for (let d = 1; d <= 26; d++) { const o = S.own[d]; if (o.includes(42)) secret(4); if (o[0] >= 100 && o.every(x => x === o[0])) secret(5); }
   if (S.ct.rb && !S.runClicks && L() >= 12) secret(8);
@@ -576,12 +578,21 @@ function checkAch() {
 
 // ───────── Resets
 export const RB0 = 9;
-export const bulk = () => (has('bulkmax') ? Infinity : 1 + g('bulk'));
-export const rbTotal = (l = L()) => (l < RB0 ? 0 : 1 + Math.floor(((l - RB0) * 2) ** 1.7));
-export const rbGain = () => (S.ch.act ? 0 : Math.max(0, Math.min(bulk(), rbTotal() - S.rb)));
-export const rbWaiting = () => (S.ch.act ? 0 : Math.max(0, rbTotal() - S.rb - rbGain())); // an der Obergrenze gescheitert
-export const rbNext = () => RB0 + Math.ceil(Math.max(0, S.rb) ** (1 / 1.7) * 50) / 100; // log10-Bedarf für die nächste
-export const seedGain = () => { const n = rbGain(); return n ? D.of(Math.floor((n + (L() / 10) ** 2) * 10 ** g('seed'))) : Z(); };
+// Eine Wiedergeburt hat einen Preis (log10 Urenergie). Alle bezahlbaren gibt es sofort, ohne Obergrenze.
+// Der Preis richtet sich nach dem Bestand beim letzten Reset. Der Seelenstrom hebt ihn im Durchlauf erst ab dem Hundertfachen an,
+// sonst würde das Gutschreiben die übrigen möglichen Wiedergeburten sofort auffressen.
+export const rbPrice = () => { const x = Math.log10(1 + Math.max(S.rbs, S.rb / 100) / 100); return RB0 + 2 * x + x * x / 20 + x ** 3 / 2000 - g('rbc'); };
+export const rbMoney = () => Math.min(S.res[1].log10(), L()); // Kontostand; geschenkte Startenergie zählt nicht
+// Bis 1 Milliarde auf einmal gilt genau Kontostand / Preis, darüber wächst die Menge langsamer (sonst sprengt sie später jede Zahl)
+const RB_SOFT = 9;
+const rbRaw = () => { if (S.ch.act) return 0; const y = rbMoney() - rbPrice(); return 10 ** Math.min(299, y <= RB_SOFT ? y : RB_SOFT * Math.sqrt(1 + 2 * (y - RB_SOFT) / RB_SOFT)); };
+export const rbGain = () => Math.floor(rbRaw() * (1 + 1e-9));
+export const rbPassive = () => (S.ch.act ? 0 : Math.min(1, g('rbpas')) * rbGain()); // pro Sekunde
+function flowRb(dt) { // Seelenstrom: schreibt laufend einen Anteil gut, Energie und Durchlauf bleiben
+  const p = Math.min(.99, g('rbpas')), n = p ? rbGain() : 0; if (!n) return;
+  S.rbf += n * (1 - (1 - p) ** dt); const k = Math.floor(S.rbf); if (k >= 1) { S.rbf = k < 1e15 ? S.rbf - k : 0; S.rb = Math.min(1e300, S.rb + k); S.ct.rb = Math.min(1e300, S.ct.rb + k); dirty(); }
+}
+export const seedGain = () => { const n = rbGain(); return n ? D.of(Math.floor(((Math.log10(1 + n) * 1.5) ** 1.5 + (L() / 10) ** 2 + 1) * 10 ** g('seed'))) : Z(); };
 function resetRun() { // was eine Wiedergeburt zurücksetzt
   const keep = [7, 8, 15, 16];
   for (let d = 1; d <= 26; d++) { if (!keep.includes(d)) S.res[d] = Z(); S.tot[d] = Z(); S.own[d] = [0, 0, 0, 0, 0]; S.du[d] = [0, 0, 0]; S.evo[d] = { p: 0, s: 0 }; }
@@ -593,20 +604,20 @@ let rbTimes = [];
 export function rebirth(auto = false) {
   const n = rbGain(); if (!n) return false;
   const s = seedGain();
-  S.rb += n; S.ct.rb += n; S.seeds = S.seeds.add(s);
+  S.rb = S.rbs = Math.min(1e300, S.rb + n); S.ct.rb = Math.min(1e300, S.ct.rb + n); S.seeds = S.seeds.add(s);
   rbTimes = [...rbTimes, S.t].slice(-3); if (rbTimes.length === 3 && S.t - rbTimes[0] < 60) secret(11);
   resetRun(); if (!auto) offerLaws(); dirty(); recalc(); emit('rebirth', { n, s });
   return true;
 }
 // Anforderungen (log10 Urenergie), mit tests/sim.js kalibriert
-const PR_REQ = [[17.5, 85, 98, 108, 118, 127, 141], [120, 150, 163, 180, 195, 208, 218, 224], [172, 226, 232, 238, 246, 254, 261, 268, 276]];
+const PR_REQ = [[22, 82, 115, 137, 151, 161, 172], [155, 194, 208, 224, 236, 248, 257, 264], [203, 264, 270, 277, 284, 291, 299, 307, 315]];
 // Kosmische Geduld: Anforderungen sinken mit der Zeit im aktuellen Prestige-Durchlauf, damit niemand feststeckt
 export const patience = () => 1 - Math.min(.3, Math.max(0, S.prT / 3600 - 2) * .015);
 const reqBase = n => {
   const t = PR_REQ[S.asc];
   if (t) return n < t.length ? t[n] : t[t.length - 1] + (n - t.length + 1) * 9;
   const u = S.u, a = S.asc - 3 * (u - 1);
-  return .97 * (160 + 15 * u + 12.5 * u * u + .12 * u ** 3 + (9 + 2 * u) * a + (n ? 45 + 4 * u + n * (6.5 + .4 * u) : 0));
+  return .97 * (208 + 15 * u + 14 * u * u + .12 * u ** 3 + (9 + 2 * u) * a + (n ? 45 + 4 * u + n * (6.5 + .4 * u) : 0));
 };
 export const prReq = (n = S.pr) => reqBase(n) * patience();
 export const prNeedRb = () => 10 * (S.pr + 1);
@@ -615,7 +626,7 @@ export const canPrestige = () => !S.ch.act && (CAL.free || L() >= prReq()) && S.
 export const ppGain = () => D.of(Math.floor((3 + 2 * S.pr + Math.max(0, L() - prReq()) / 12) * 10 ** g('pp')));
 function resetPrestige() {
   const k = { m: has('keepmgr'), a: has('keepauto'), r: has('keeprs'), u: has('keepunl'), c: has('keepmc') };
-  S.rb = 0; S.seeds = Z(); S.rt = {}; S.up = {}; dirty();
+  S.rb = S.rbs = 0; S.rbf = 0; S.seeds = Z(); S.rt = {}; S.up = {}; dirty();
   for (const d of [7, 8, 15, 16]) S.res[d] = Z();
   if (!k.m) S.mgr = arr(27, () => null);
   if (!k.a) S.auto = {};
@@ -694,6 +705,7 @@ let clickAcc = 0, achT = 0, histT = 0;
 export function tick(dt, off = false) {
   S.t += dt; S.runT += dt; S.prT += dt;
   if (S.buffs.length) S.buffs = S.buffs.filter(b => b.end > S.t);
+  flowRb(dt);
   if ((heat.idle += dt) > 1.2) heat.v = Math.max(0, heat.v - dt * 7);
   recalc();
   const eff = off ? offEff() : 1, lt = Math.log10(dt) + Math.log10(eff);
@@ -723,10 +735,10 @@ export const offCap = () => (8 + g('offh')) * 3600;
 // Offline: nur automatisierte Abteilungen, Ketten und Automaten laufen, in Teilschritten gerechnet
 export function offline(sec) {
   recalc();
-  const used = Math.min(sec, offCap()), before = S.res.map(x => x), ucb = ucOf(S.u), n = Math.max(1, Math.min(240, Math.ceil(used / 20)));
+  const used = Math.min(sec, offCap()), before = S.res.map(x => x), ucb = ucOf(S.u), rb0 = S.rb, n = Math.max(1, Math.min(240, Math.ceil(used / 20)));
   const names = DEPTS.filter(d => S.unl[d.id] && S.mgr[d.id]), paused = DEPTS.filter(d => S.unl[d.id] && !S.mgr[d.id]);
   const tb = S.tot.map(x => x);
   for (let i = 0; i < n; i++) tick(used / n, true);
   S.t += sec - used;
-  return { sec, used, gains: names.map(d => [d, S.tot[d.id].sub(tb[d.id])]).filter(x => !x[1].zero), paused, uc: ucOf(S.u).sub(ucb), before };
+  return { sec, used, gains: names.map(d => [d, S.tot[d.id].sub(tb[d.id])]).filter(x => !x[1].zero), paused, uc: ucOf(S.u).sub(ucb), rb: S.rb - rb0, before };
 }

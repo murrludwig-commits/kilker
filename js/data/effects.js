@@ -7,16 +7,16 @@ export const MULT = { // werden als log10 aufsummiert
   all: 'Urenergie-Produktion', res: 'Ressourcen aller Abteilungen', click: 'Klickkraft', cost: 'Anlagenkosten geteilt durch',
   ucost: 'Upgradekosten geteilt durch', rcost: 'Forschungskosten geteilt durch', seed: 'Seelenfunken', pp: 'Prestigekerne', uni: 'Universumswährungen',
   fus: 'Maschinenwirkung', mgr: 'Managerwirkung', luck: 'Reliktglück', speed: 'Spielgeschwindigkeit', off: 'Offline-Ertrag',
-  rbp: 'Wiedergeburtsbonus', prm: 'Prestige-Multiplikator', ascm: 'Aufstiegsbonus', evp: 'Ereignisstärke', chn: 'Kettenwirkung', msn: 'Missionsbelohnung',
+  rbp: 'Wiedergeburtsbonus', rbc: 'Wiedergeburtspreis geteilt durch', prm: 'Prestige-Multiplikator', ascm: 'Aufstiegsbonus', evp: 'Ereignisstärke', chn: 'Kettenwirkung', msn: 'Missionsbelohnung',
 };
 export const ADD = { // werden addiert
   crit: ['Kritische Chance', '%'], critx: ['Kritischer Multiplikator', 'x'], cps: ['Klick erhält Anteil der Sekundenproduktion', '%'], offh: ['Offline-Dauer', 'Std'],
   syn: ['Synergie aller Abteilungen', '%'], ms: ['Meilensteinstärke', '%'], ev: ['Kometenhäufigkeit', '%'], prx: ['Prestige-Exponent', '%'],
-  bulk: ['Wiedergeburten gleichzeitig', ''], orb: ['Kernfunken erscheinen häufiger', '%'], eks: ['Ekstase hält länger', 's'], cool: ['Abklingzeit der Fähigkeiten', '-%'],
+  rbpas: ['Mögliche Wiedergeburten pro Sekunde ohne Reset gutgeschrieben', '%'], orb: ['Kernfunken erscheinen häufiger', '%'], eks: ['Ekstase hält länger', 's'], cool: ['Abklingzeit der Fähigkeiten', '-%'],
   keepmgr: 'Manager überstehen Prestige', keepauto: 'Automatisierungen überstehen Prestige', keeprs: 'Forschung übersteht Prestige', keepunl: 'Abteilungen bleiben nach Prestige offen',
   keepmc: 'Maschinen überstehen Prestige', keepup: 'Allgemeine Upgrades überstehen Wiedergeburt', autorb: 'Schaltet Auto-Wiedergeburt frei', autopr: 'Schaltet Auto-Prestige frei', mauto: 'Automatisiert die Universumsmechanik',
   ab1: 'Fähigkeit „Überladung“', ab2: 'Fähigkeit „Zeitsprung“', ab3: 'Fähigkeit „Kritsturm“', ab4: 'Fähigkeit „Kostenkollaps“', ab5: 'Fähigkeit „Kometenruf“',
-  start: ['Startenergie nach Resets: Zehnerpotenzen', ''], bulkmax: 'Wiedergeburten gleichzeitig: unbegrenzt',
+  start: ['Startenergie nach Resets: Zehnerpotenzen', ''],
 };
 const cache = new Map();
 export function parse(str) {

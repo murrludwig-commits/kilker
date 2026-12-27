@@ -33,22 +33,18 @@ test('Offline läuft nur, was automatisiert ist', () => {
   const before = s.res[2]; G.offline(400 * 3600); assert.ok(s.res[2].gt(before)); assert.equal(G.offline(1e6).used, 8 * 3600);
 });
 test('Wiedergeburt: +1 % und richtige Behalte-Regeln', () => {
-  const s = reset(s => { give(s, 1, 14); s.own[1][0] = 50; s.up.e1 = 3; s.unl[2] = 1; s.mgr[1] = { l: 1, s: 0 }; s.rs.e1 = 1; s.rel[0] = 4; });
+  const s = reset(s => { give(s, 1, 9.1); s.own[1][0] = 50; s.up.e1 = 3; s.unl[2] = 1; s.mgr[1] = { l: 1, s: 0 }; s.rs.e1 = 1; s.rel[0] = 4; });
   assert.ok(G.rebirth()); assert.equal(s.rb, 1); assert.ok(Math.abs(10 ** G.rebirthLog(1, {}) - 1.01) < 1e-9);
   assert.equal(s.own[1][0], 0); assert.deepEqual(s.up, {}); assert.ok(s.res[1].zero);
   assert.ok(s.mgr[1] && s.unl[2] && s.rs.e1 && s.rel[0] === 4); assert.ok(!s.seeds.zero);
 });
-test('mehrere Wiedergeburten gleichzeitig durch den Baum', () => {
-  reset(s => give(s, 1, 16)); assert.equal(G.rbGain(), 1);
-  reset(s => { give(s, 1, 16); s.rt = { r0: 1, r2: 3 }; }); assert.equal(G.rbGain(), 7);
-});
 test('Prestige: Belohnungsstufen und vollständiger Reset', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(n => Math.round(10 ** G.prBase(n))), [2, 15, 100, 15000, 1e6, 1e9]);
-  const s = reset(s => { give(s, 1, 19); s.rb = 12; s.rt = { r0: 2 }; s.rs.e1 = 1; s.mgr[1] = { l: 1, s: 0 }; s.rel[0] = 4; s.unl[2] = 1; s.auto.up = { on: 1, cfg: 0 }; });
+  const s = reset(s => { give(s, 1, 23); s.rb = 12; s.rt = { r0: 2 }; s.rs.e1 = 1; s.mgr[1] = { l: 1, s: 0 }; s.rel[0] = 4; s.unl[2] = 1; s.auto.up = { on: 1, cfg: 0 }; });
   assert.ok(G.canPrestige()); assert.ok(G.prestige());
   assert.equal(s.pr, 1); assert.equal(s.rb, 0); assert.deepEqual([s.rt, s.rs, s.auto], [{}, {}, {}]); assert.equal(s.mgr[1], null); assert.equal(s.unl[2], 0); assert.equal(s.rel[0], 4); assert.ok(!s.pp.zero);
   s.pt = { p0: 1 }; give(s, 1, 14); G.dirty(); G.recalc(); G.rebirth(); assert.equal(s.pt.p0, 1, 'Prestigebaum übersteht Wiedergeburt');
-  give(s, 1, 90); s.rb = 50; assert.ok(G.prestige()); assert.equal(s.pt.p0, 1, 'Prestigebaum übersteht Prestige');
+  give(s, 1, 95); s.rb = 50; assert.ok(G.prestige()); assert.equal(s.pt.p0, 1, 'Prestigebaum übersteht Prestige');
 });
 test('genau drei Aufstiege je Universum, dann das nächste', () => {
   const s = reset();
@@ -105,7 +101,18 @@ test('Ekstase, Kernfunken und Chronik', () => {
   G.missOrb(); let r; for (let i = 0; i < 10; i++) r = G.catchOrb(); assert.equal(r.streak, 10); assert.equal(r.jackpot.list.length, 1); G.missOrb(); assert.equal(G.catchOrb().streak, 1);
   reset(); assert.equal(G.claimStep(), null); for (let i = 0; i < 10; i++) G.click(); assert.ok(G.step().done); assert.ok(G.claimStep()); assert.equal(G.S.step, 1);
 });
-test('Mehrere Wiedergeburten auf einmal', () => {
-  reset(s => give(s, 1, 14)); assert.equal(G.rbGain(), 1); assert.ok(G.rbWaiting() > 10);
-  reset(s => { give(s, 1, 14); s.rt = { r0: 1, r2: 4 }; }); assert.equal(G.rbGain(), 9); G.rebirth(); assert.equal(G.S.rb, 9);
+test('Wiedergeburten: Kontostand geteilt durch Preis, ohne Obergrenze', () => {
+  const l = Math.log10; reset(s => give(s, 1, 9 + l(8))); assert.equal(G.rbGain(), 8); G.rebirth(); assert.equal(G.S.rb, 8); assert.ok(G.rbPrice() > 9);
+  reset(s => give(s, 1, 9 + l(7.9))); assert.equal(G.rbGain(), 7);
+  reset(s => give(s, 1, 14)); assert.equal(G.rbGain(), 1e5); G.S.res[1] = D.log(10); assert.equal(G.rbGain(), 10, 'ausgegebene Energie zählt nicht');
+  reset(s => { s.res[1] = D.log(12); }); assert.equal(G.rbGain(), 0, 'Startenergie zählt nicht');
+  reset(s => { give(s, 1, 9); s.rt = { r0: 1, r2: 1 }; }); assert.equal(G.rbGain(), 2);
+  reset(s => { give(s, 1, 1e5); s.rb = 1e150; }); assert.ok(Number.isFinite(G.rbGain()) && Number.isFinite(G.rbPrice()));
+});
+test('Seelenstrom schreibt 10 % pro Sekunde ohne Reset gut, auch offline', () => {
+  const s = reset(s => { give(s, 1, 14); s.rt = { r11: 1 }; s.own[1][0] = 5; }); assert.equal(Math.round(G.rbPassive()), 1e4);
+  G.tick(1); assert.ok(Math.abs(s.rb - 1e4) < 200, String(s.rb)); assert.equal(s.own[1][0], 5); assert.ok(s.res[1].log10() >= 14);
+  assert.ok(G.rbGain() > 2e4, 'das Gutschreiben frisst die möglichen Wiedergeburten nicht auf'); assert.ok(G.offline(60).rb > 0);
+  reset(s => give(s, 1, 14)); G.tick(1); assert.equal(G.S.rb, 0, 'ohne Seelenstrom nichts');
+  const o = reset(s => { s.rt = { r11: 5 }; }); assert.equal(o.rt.r11, 1); assert.ok(!o.seeds.zero);
 });

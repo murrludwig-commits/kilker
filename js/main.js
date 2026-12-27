@@ -173,7 +173,7 @@ function ring() { // füllt sich mit der Kombo, läuft in der Ekstase ab
 let last = Date.now(), uiT = 0, saveT = 0, bakT = 0, cloudT = 0, idle = 0;
 function away(sec) {
   const r = G.offline(sec); if (sec < 60) return;
-  dialog('Willkommen zurück', `<p>Du warst ${time(sec)} weg.${r.used < sec - 1 ? ` Gewertet werden ${time(r.used)}, mehr Offline-Dauer gibt es durch Upgrades und Forschung.` : ''}</p>${r.gains.length ? `<dl>${r.gains.map(([d, v]) => `<dt>${d.res}</dt><dd>+${fmt(v)}</dd>`).join('')}</dl>` : '<p>Keine Abteilung hat einen Manager, deshalb hat die Produktion pausiert. Stelle unter Produktion Manager ein.</p>'}${r.gains.length && r.paused.length ? `<p class="sub">Pausiert ohne Manager: ${r.paused.map(d => d.name).join(', ')}</p>` : ''}`, [['Weiter', null, 'hot']]);
+  dialog('Willkommen zurück', `<p>Du warst ${time(sec)} weg.${r.used < sec - 1 ? ` Gewertet werden ${time(r.used)}, mehr Offline-Dauer gibt es durch Upgrades und Forschung.` : ''}</p>${r.gains.length ? `<dl>${r.gains.map(([d, v]) => `<dt>${d.res}</dt><dd>+${fmt(v)}</dd>`).join('')}</dl>` : '<p>Keine Abteilung hat einen Manager, deshalb hat die Produktion pausiert. Stelle unter Produktion Manager ein.</p>'}${r.rb ? `<p>Seelenstrom: +${fmtInt(r.rb)} Wiedergeburten</p>` : ''}${r.gains.length && r.paused.length ? `<p class="sub">Pausiert ohne Manager: ${r.paused.map(d => d.name).join(', ')}</p>` : ''}`, [['Weiter', null, 'hot']]);
 }
 function loop() {
   const now = Date.now(), dt = (now - last) / 1000; last = now;

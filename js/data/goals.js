@@ -8,7 +8,7 @@ const series = [ // key, Name, Text mit #, Schwellen
   ['unl', 'Abteilungsleiter', 'Schalte # Abteilungen frei', [3, 6, 8, 10, 13, 16, 20, 24, 26]],
   ['rel', 'Sammler', 'Entdecke # verschiedene Relikte', [1, 10, 25, 50, 80, 120, 160, 200, 250, 290, 312]],
   ['draw', 'Ausgräber', 'Ziehe # Relikte', [10, 100, 1000, 1e4, 1e5]],
-  ['rb', 'Wiedergeborener', 'Vollziehe # Wiedergeburten', [1, 5, 25, 100, 500, 2500, 1e4, 1e5]],
+  ['rb', 'Wiedergeborener', 'Vollziehe # Wiedergeburten', [1, 10, 100, 1e3, 1e4, 1e6, 1e9, 1e12]],
   ['pr', 'Prestigeträger', 'Vollziehe # Prestiges', [1, 2, 4, 6, 10, 20, 40, 80]],
   ['asc', 'Aufgestiegener', 'Steige # Mal auf', [1, 2, 3, 6, 9, 15, 30]],
   ['uni', 'Weltenreisender', 'Erreiche Universum #', [2, 3, 4, 5, 6, 7, 10]],
@@ -33,7 +33,7 @@ export const SECRETS = [
   ['Goldene Verschwendung', 'Gib hundert Mal auf einmal das Kostbarste deines Universums her.'], ['Endloser Kreis', 'Drei Leben in einer Minute.'],
 ].map(([name, hint], i) => ({ id: i, name, hint }));
 
-export const UNIQUE_HINTS = ['Vollziehe dein erstes Prestige', 'Vollziehe 6 Prestiges', 'Steige zum ersten Mal auf', 'Bestehe alle Herausforderungen von Universum 1', 'Erreiche Universum 2', 'Bestehe 9 Herausforderungen', 'Entdecke 200 verschiedene Relikte', 'Vollziehe 1.000 Wiedergeburten', 'Erreiche Universum 6', 'Spiele 24 Stunden'];
+export const UNIQUE_HINTS = ['Vollziehe dein erstes Prestige', 'Vollziehe 6 Prestiges', 'Steige zum ersten Mal auf', 'Bestehe alle Herausforderungen von Universum 1', 'Erreiche Universum 2', 'Bestehe 9 Herausforderungen', 'Entdecke 200 verschiedene Relikte', 'Vollziehe 1 Million Wiedergeburten', 'Erreiche Universum 6', 'Spiele 24 Stunden'];
 
 export const MISSION_KINDS = { // Text, Ziel nach Missionsnummer, Voraussetzung
   click: ['Klicke # Mal auf den Kern', i => Math.min(1000, 25 + i * 15)], buy: ['Baue # Anlagen', i => 15 + i * 12], up: ['Kaufe # Upgradestufen', i => Math.min(400, 5 + i * 2)],
