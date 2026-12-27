@@ -42,7 +42,7 @@ test('Prestige: Belohnungsstufen und vollständiger Reset', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(n => Math.round(10 ** G.prBase(n))), [2, 15, 100, 15000, 1e6, 1e9]);
   const s = reset(s => { give(s, 1, 23); s.rb = 12; s.rt = { r0: 2 }; s.rs.e1 = 1; s.mgr[1] = { l: 1, s: 0 }; s.own[1][0] = 9; s.rel[0] = 4; s.unl[2] = 1; s.auto.up = { on: 1, cfg: 0 }; });
   assert.ok(G.canPrestige()); assert.ok(G.prestige());
-  assert.equal(s.pr, 1); assert.equal(s.rb, 0); assert.deepEqual([s.rt, s.rs, s.auto], [{}, {}, { up: { on: 1, cfg: 0 } }]); assert.ok(s.mgr[1], 'Zeile 1: Manager bleiben'); assert.equal(s.offer.length, 3); assert.ok(G.L() < 23 && s.own[1].every(x => !x), 'Urenergie und Anlagen zurückgesetzt'); assert.equal(s.unl[2], 0); assert.equal(s.rel[0], 4);
+  assert.equal(s.pr, 1); assert.equal(s.rb, 0); assert.deepEqual([s.rt, s.rs, s.auto], [{}, {}, { up: { on: 1, cfg: 0 } }]); assert.ok(s.mgr[1], 'Zeile 1: Manager bleiben'); assert.ok(G.L() < 23 && s.own[1].every(x => !x), 'Urenergie und Anlagen zurückgesetzt'); assert.equal(s.unl[2], 0); assert.equal(s.rel[0], 4);
   give(s, 1, 14); G.dirty(); G.recalc(); G.rebirth(); assert.equal(G.g('keepmgr'), 1, 'Prestige-Liste übersteht Wiedergeburt');
   give(s, 1, 120); s.rb = 50; assert.ok(G.prestige()); assert.ok(G.g('autorb') > 0 && G.g('keepmgr') > 0, 'Prestige-Liste übersteht Prestige und wächst');
 });
@@ -90,12 +90,6 @@ test('alle 26 Abteilungen haben erfüllbare, beschriftete Bedingungen', () => {
   for (const d of DEPTS) { assert.equal(d.prods.length, 5); for (const c of d.need) { assert.equal(typeof G.condOk(c), 'boolean'); assert.ok(!/undefined/.test(G.condText(c))); } }
 });
 
-test('Naturgesetze: Angebot, Wahl, Wirkung, Speichern', async () => {
-  reset(s => { give(s, 1, 10); s.own[1][0] = 5; }); assert.ok(G.rbGain() > 0); G.rebirth(); assert.equal(G.S.offer.length, 3); assert.equal(G.S.law, -1);
-  const old = [...G.S.offer]; assert.ok(G.rerollLaws()); assert.ok(!G.rerollLaws()); assert.equal(G.S.offer.length, 3); assert.notDeepEqual(G.S.offer, old); assert.ok(!G.pickLaw(99));
-  G.S.offer = [0, 1, 7]; G.S.own[1][0] = 50; G.recalc(); const before = G.prodE; assert.ok(G.pickLaw(7)); assert.ok(G.prodE > before); assert.equal(G.S.offer.length, 0);
-  assert.ok(SV.save()); reset(); await SV.load(); assert.equal(G.S.law, 7); assert.equal(G.S.laws[7], 1);
-});
 test('Ekstase und Kernfunken', () => {
   reset(s => { s.own[1][0] = 10; }); G.heat.v = 0; G.heat.lock = 0; for (let i = 0; i < 80; i++) G.click(); assert.equal(G.S.ct.eks, 1); assert.ok(G.S.buffs.some(b => b.name === 'Ekstase'));
   G.missOrb(); let r; for (let i = 0; i < 10; i++) r = G.catchOrb(); assert.equal(r.streak, 10); assert.equal(r.jackpot.list.length, 1); G.missOrb(); assert.equal(G.catchOrb().streak, 1);
@@ -151,4 +145,9 @@ test('Anlagen und Upgrades kaufen sich ab der ersten Wiedergeburt kostenlos von 
   G.rebirth(); s = G.S; assert.ok(s.res[8].zero && G.unlockAuto('b1') && G.unlockAuto('up') && !G.unlockAuto('click')); give(s, 1, 8); s.best = 8; G.recalc();
   const u = s.ct.up; G.runAutos(); assert.ok(s.own[1][0] > 0 && s.ct.up > u);
   give(s, 1, 23); s.rb = s.rbt = 50; s.auto.click = { on: 1, cfg: 0 }; s.auto.up.cfg = 1; assert.ok(G.prestige()); assert.deepEqual(G.S.auto, { b1: { on: 1, cfg: 2 }, up: { on: 1, cfg: 1 } });
+});
+test('Prestige springt nicht: Wiedergeburtsbonus gebremst, einzigartige Relikte moderat, Naturgesetze entfernt', () => {
+  const s = reset(s => { s.law = 3; s.laws = { 3: 1 }; s.offer = [1, 2, 4]; }); assert.ok(!('law' in s) && !('laws' in s) && !('offer' in s)); assert.ok(!G.breakdown('all').some(x => /gesetz/i.test(x[0])));
+  assert.ok(Math.abs(10 ** G.rebirthLog(1000) - 11) < 1e-6, 'bis ×10.000 zählt jede Wiedergeburt voll'); assert.ok(G.rebirthLog(1e18) > G.rebirthLog(1e9) && G.rebirthLog(1e18) < 9);
+  assert.ok(RELICS.filter(r => r.r >= 11).every(r => r.v <= 20));
 });

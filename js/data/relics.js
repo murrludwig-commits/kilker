@@ -21,6 +21,7 @@ const NAMES = [
   'Erster Prestigestern|Sechster Prestigestern|Urstein des Aufstiegs|Krone des Ersten Lichts|Tor nach Kryon|Meisterbrief der Prüfungen|Sammlerauge|Tausendfache Seele|Schöpfersiegel|Ich war hier',
 ].map(s => s.split('|'));
 
+const UNIQUE_V = [1, 2, 4, 4, 9, 9, 3, 1, 19, 1]; // einzigartige Relikte: spürbar, aber kein Sprung um das Hundertfache
 const POOL = ['all', 'res', 'click', 'd15', 'fus', 'dept', 'off', 'all', 'rbp', 'cost', 'prm', 'all', 'uni', 'mgr', 'd16', 'dept', 'ascm', 'rbn', 'luck', 'all'];
 const DAMP = { luck: .15, off: .2, uni: .4, rbn: .3, rbp: .5, fus: .5, mgr: .5, res: .6, d16: .6, d15: .8 }; // empfindliche Typen schwächer
 let n = 0;
@@ -29,7 +30,9 @@ export const RELICS = NAMES.flatMap((list, r) => list.map((name, k) => {
   let t = POOL[(id * 7 + r * 3) % POOL.length];
   if (r >= 11) t = ['all', 'prm', 'res'][k % 3];
   if (t === 'dept') t = 'd' + (1 + (id * 11) % 26);
-  const v = +(R.bonus * (DAMP[t] || 1) * (.8 + ((id * 37) % 9) * .05)).toPrecision(2);
+  let v = +(R.bonus * (DAMP[t] || 1) * (.8 + ((id * 37) % 9) * .05)).toPrecision(2);
+  if (r === 11) v = +(v / 10).toPrecision(2); // Geheimnisse findet man oft schon früh
+  if (r === 12) v = UNIQUE_V[k];
   return { id, name, r, t, v, fx: `${t}+${v}`, max: r === 12 ? 1 : Math.max(1, Math.round(R.cap * (.7 + ((id * 53) % 13) * .05))), k };
 }));
 export const BY_RARITY = RARITIES.map((_, r) => RELICS.filter(x => x.r === r));

@@ -27,7 +27,7 @@ export const REBIRTH_TREE = [
 ];
 // Prestige-Liste: Jedes Prestige schaltet von selbst seine Zeile frei, alle Zeilen wirken zusammen bis zum Aufstieg
 const PR_LIST = [
-  ['Erster Sprung', 'rbn*2 all*10 keepmgr=1'],
+  ['Erster Sprung', 'rbn*2 all*3 keepmgr=1'],
   ['Selbstläufer', 'autorb=1 rbn*5 keepunl=1'],
   ['Strom der Seelen', 'rbpas=0.1 rbn*10 keepauto=1'],
   ['Ewiges Wissen', 'keeprs=1 rbn*20 all*100 start=6'],

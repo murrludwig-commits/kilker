@@ -75,13 +75,3 @@ export const WEATHER = [
   ['Ruhiger Äther', 'all+0.1'], ['Sonnensturm', 'd10*3 all+0.25'], ['Meteoritenschauer', 'ev=1'], ['Denkfenster', 'd15*2'], ['Staubwirbel', 'd16*2'], ['Polarlicht', 'click*3'],
   ['Gezeitenflut', 'res*1.5'], ['Goldene Stunde', 'luck+0.3'], ['Raumverwerfung', 'speed*1.1'], ['Baukonjunktur', 'cost*5'], ['Kernbeben', 'd7*2 d8*2'], ['Quantennebel', 'crit=0.1'],
 ];
-
-// Naturgesetze: nach jeder Wiedergeburt wählt man eines von dreien, es prägt den ganzen Durchlauf
-export const LAWS = [
-  ['Blitzhände', 'Klickkraft ×25, jeder Klick bringt zusätzlich 5 % der Sekundenproduktion', 'click*25 cps=0.05', 46], ['Größenwahn', 'Meilensteine 40 % stärker, Anlagen kosten ×10', 'ms=0.4 cost*0.1', 14],
-  ['Sparsames All', 'Anlagen kosten ein Tausendstel, Urenergie halbiert', 'cost*1000 all*0.5', 172], ['Denkerlauf', 'Forschungspunkte ×6, Urenergie −30 %', 'd15*6 all*0.7', 200], ['Goldgräber', 'Reliktstaub ×5, Reliktglück +50 %', 'd16*5 luck+0.5', 300],
-  ['Zeitraffer', 'Alles läuft 50 % schneller', 'speed*1.5', 248], ['Kettenbrief', 'Ketten wirken dreifach, Ressourcen +50 %', 'chn+2 res*1.5', 96], ['Einsame Energie', 'Energieproduktion ×8, andere Ressourcen −70 %', 'all*8 res*0.3', 38],
-  ['Alles hängt zusammen', 'Synergien aller Abteilungen +30 %', 'syn=0.3', 130], ['Würfelnder Gott', 'Kritische Chance +25 %, Multiplikator +10', 'crit=0.25 critx=10', 355], ['Kometenregen', 'Kometen viermal so oft und 50 % stärker', 'ev=3 evp+0.5', 28],
-  ['Seelenlauf', 'Doppelt so viele Wiedergeburten, Urenergie halbiert', 'rbn*2 all*0.5', 280], ['Fabrikherz', 'Maschinenteile und Steuerkerne ×5', 'd7*5 d8*5', 210], ['Rohstoffrausch', 'Alle Ressourcen ×4', 'res*4', 112],
-  ['Glühender Kern', 'Kernfunken doppelt so oft, Ekstase 15 Sekunden länger', 'orb=1 eks=15', 8], ['Alles oder nichts', 'Urenergie ×15, offline fast kein Ertrag', 'all*15 off*0.1', 322],
-].map(([name, text, fx, hue], id) => ({ id, name, text, fx, hue }));
