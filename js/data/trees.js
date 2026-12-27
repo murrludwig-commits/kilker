@@ -22,6 +22,7 @@ export const REBIRTH_TREE = [
   N('r19', 'Tiefe Synergie', 'syn=0.03', 30, 5, 0, 5, ['r14']), N('r20', 'Beständigkeit', 'keepup=1', 80, 1, 1.5, 5, ['r15']), N('x10', 'Seelenflut', 'rbn*10', 150, 1, 3, 5, ['r16']), N('r22', 'Zeitgefühl', 'speed*1.05', 40, 5, 4.5, 5, ['r17']), N('r23', 'Leitstern', 'mgr+0.4', 35, 6, 6, 5, ['r18']),
   N('r24', 'Sonnenseele', 'all*25', 90, 5, .7, 6, ['r19', 'r20']), N('r25', 'Kreislauf ohne Ende', 'rbpas=0.15', 400, 1, 3, 6, ['x10']), N('x100', 'Seelenlawine', 'rbn*100', 1000, 1, 5.3, 6, ['r22', 'r23']),
   N('r27', 'Seele des Kosmos', 'all*4 seed+0.05', 250, 0, 3, 7, ['r24', 'r25', 'x100'], 1.35),
+  N('r28', 'Vollendete Seele', 'rb1=0.01', 2500, 1, 3, 8, ['r27']),
 ];
 export const PRESTIGE_TREE = [
   N('p0', 'Prestigekern', 'all*10 res*2', 1, 3, 3, 0),

@@ -50,7 +50,8 @@ export const rule = () => (S.ch.act ? universe(S.ch.act.u).challenges[S.ch.act.i
 const PR_TAB = [0, L2, Math.log10(15), 2, Math.log10(15000), 6, 9];
 export const prBase = n => (n <= 6 ? PR_TAB[n] : 9 + (n - 6) * 3.5 + (n - 6) ** 2 * .5);
 export const prestigeLog = (n, b = B) => (n ? prBase(n) * (1 + (b.prx || 0) + .1 * S.asc) + (b.prm || 0) : 0);
-export const rebirthLog = (n, b = B) => Math.log10(1 + .01 * n * 10 ** (b.rbp || 0) * (1 + S.asc));
+export const rbShare = (b = B) => (.01 + (b.rb1 || 0)) * 10 ** (b.rbp || 0) * (1 + S.asc); // Urenergie-Bonus je Wiedergeburt
+export const rebirthLog = (n, b = B) => Math.log10(1 + n * rbShare(b));
 export const ascLog = (n, b = B) => (n ? 6 * n + (b.ascm || 0) : 0);
 export const relCount = id => S.rel[id] || 0;
 export const relDistinct = () => Object.keys(S.rel).length;
