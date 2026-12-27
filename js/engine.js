@@ -496,7 +496,10 @@ export const AUTOS = [
   { id: 'uni', name: 'Weltenverwalter', text: 'Universumsmaschinen und -mechanik arbeiten auch offline', c: 4.5, need: ['pr', 1] },
   { id: 'com', name: 'Kometennetz', text: 'Fängt Kometen automatisch', c: 5 },
   { id: 'ab', name: 'Reflexsteuerung', text: 'Setzt bereite Fähigkeiten ein', c: 5.4 },
-  { id: 'rb', name: 'Auto-Wiedergeburt', text: 'Vollzieht Wiedergeburten ab der eingestellten Mindestzahl', c: 3, flag: 'autorb', cfg: 'Mindestens', opts: [[1, '1'], [5, '5'], [25, '25'], [100, '100'], [500, '500'], [2500, '2.500'], [1e5, '100.000'], [1e7, '10 Mio'], [1e10, '10 Mrd'], [1e15, '1 Brd']] },
+  { id: 'rb', name: 'Auto-Wiedergeburt', text: 'Vollzieht Wiedergeburten, sobald genug zusammenkommen', c: 3, flag: 'autorb', cfg: 'Mindestens', opts: [[1, '1'], [5, '5'], [25, '25'], [100, '100'], [500, '500'], [2500, '2.500'], [1e5, '100.000'], [1e7, '10 Mio'], [1e10, '10 Mrd'], [1e15, '1 Brd'],
+    // Reihenfolge nicht ändern, der Spielstand merkt sich die Nummer. 'x10' heißt: erst wenn der Bestand dadurch mindestens zehnmal so groß wird
+    ['x2', 'Bestand ×2'], ['x10', 'Bestand ×10'], ['x100', 'Bestand ×100'], ['x1000', 'Bestand ×1.000'], ['x1000000', 'Bestand ×1 Mio'],
+    [1e18, '1 Trillion'], [1e21, '1 Trilliarde'], [1e24, '1 Quadrillion'], [1e30, '1 Quintillion'], [1e36, '1 Sextillion'], [1e48, '1e48'], [1e60, '1e60'], [1e80, '1e80'], [1e100, '1e100'], [1e130, '1e130'], [1e160, '1e160'], [1e200, '1e200']] },
   { id: 'pr', name: 'Auto-Prestige', text: 'Vollzieht Prestige nach Mindestdauer des Durchlaufs', c: 4, flag: 'autopr', cfg: 'Frühestens nach', opts: [[60, '1 Min'], [600, '10 Min'], [3600, '1 Std'], [14400, '4 Std']] },
   ...DEPTS.map(d => ({ id: 'b' + d.id, dept: d.id, name: `Einkauf ${d.name}`, text: 'Kauft Anlagen dieser Abteilung', ...(d.id === 1 ? { free: true } : { c: 1 + d.id * .17 }), cfg: 'Budget', opts: SH })),
 ];
@@ -507,6 +510,7 @@ export const autoVisible = a => (a.free ? S.ct.rb > 0 : a.flag ? has(a.flag) : a
 export const autoCan = a => !S.auto[a.id] && autoVisible(a) && (autoFree(a) || S.res[8].log10() >= a.c);
 export const autoOn = id => S.auto[id]?.on === 1;
 export const autoCfg = id => { const a = AUTO[id]; return a.opts ? a.opts[S.auto[id]?.cfg ?? (a.opts === SH ? 2 : 0)][0] : 1; };
+export const autoRbNeed = () => { const v = autoCfg('rb'); return typeof v === 'string' ? Math.max(1, S.rb * (v.slice(1) - 1)) : v; };
 export function unlockAuto(id) {
   const a = AUTO[id];
   if (!autoCan(a)) return false;
@@ -525,7 +529,7 @@ export function runAutos(off = false, all = false) {
   if (go('relic')) for (const c of [0, 1]) if (chestOpen(c)) { const k = Math.min(100, maxBuy(CH[c][0], CH[c][1], S.dr[c], chestCur(c).log10() + Math.log10(sh('relic') * .2))); if (k > 0) draw(c, k); }
   if (go('ab') && !off) for (const a of ABILITIES) useAbility(a.id);
   if (off || all) return;
-  if (autoOn('rb') && has('autorb') && rbGain() >= autoCfg('rb')) rebirth(true);
+  if (autoOn('rb') && has('autorb') && rbGain() >= autoRbNeed()) rebirth(true);
   if (autoOn('pr') && has('autopr') && S.prT > autoCfg('pr') && canPrestige() && !canAscend()) prestige();
 }
 
