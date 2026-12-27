@@ -4,7 +4,7 @@
 import { fmt, pct } from '../num.js';
 
 export const MULT = { // werden als log10 aufsummiert
-  all: 'Urenergie-Produktion', res: 'Ressourcen aller Abteilungen', click: 'Klickkraft', cost: 'Anlagenkosten geteilt durch',
+  all: 'Urenergie-Produktion', res: 'Ressourcen aller Bereiche', click: 'Klickkraft', cost: 'Anlagenkosten geteilt durch',
   ucost: 'Preise im Urenergie-Skilltree geteilt durch', rcost: 'Forschungskosten geteilt durch', uni: 'Universumswährungen',
   fus: 'Maschinenwirkung', mgr: 'Managerwirkung', luck: 'Reliktglück', speed: 'Spielgeschwindigkeit', off: 'Offline-Ertrag',
   rbp: 'Wiedergeburtsbonus', rbc: 'Wiedergeburtspreis geteilt durch', rbn: 'Erhaltene Wiedergeburten', prm: 'Prestige-Multiplikator', ascm: 'Aufstiegsbonus', evp: 'Ereignisstärke', chn: 'Kettenwirkung',
@@ -12,19 +12,21 @@ export const MULT = { // werden als log10 aufsummiert
 };
 export const ADD = { // werden addiert
   crit: ['Kritische Chance', '%'], critx: ['Kritischer Multiplikator', 'x'], cps: ['Klick erhält Anteil der Sekundenproduktion', '%'], offh: ['Offline-Dauer', 'Std'],
-  syn: ['Synergie aller Abteilungen', '%'], ms: ['Serienbonus der Anlagen', '%'], ev: ['Kometenhäufigkeit', '%'], prx: ['Prestige-Exponent', '%'],
+  syn: ['Zusammenspiel aller Bereiche', '%'], ms: ['Serienbonus der Anlagen', '%'], ev: ['Kometenhäufigkeit', '%'], prx: ['Prestige-Exponent', '%'],
   orb: ['Kernfunken erscheinen häufiger', '%'], eks: ['Ekstase hält länger', 's'], cool: ['Abklingzeit der Fähigkeiten', '-%'],
-  keepmgr: 'Manager überstehen Prestige', keepauto: 'Automatisierungen überstehen Prestige', keeprs: 'Forschung übersteht Prestige', keepunl: 'Abteilungen bleiben nach Prestige offen',
+  keepmgr: 'Manager überstehen Prestige', keepauto: 'Automatisierungen überstehen Prestige', keeprs: 'Forschung übersteht Prestige', keepunl: 'Bereiche bleiben nach Prestige offen',
   keepmc: 'Maschinen überstehen Prestige', autorb: 'Automatische Wiedergeburt', autopr: 'Automatisches Prestige', mauto: 'Automatisiert die Universumsmechanik',
   ab1: 'Fähigkeit „Überladung“', ab2: 'Fähigkeit „Zeitsprung“', ab3: 'Fähigkeit „Kritsturm“', ab4: 'Fähigkeit „Kostenkollaps“', ab5: 'Fähigkeit „Kometenruf“',
   dbl: ['Chance, dass ein Klick doppelt zählt', '%'], holdc: ['Kern gedrückt halten: Klicks pro Sekunde', ''], autocl: ['Automatische Klicks pro Sekunde', ''], startb: ['Anlagen jeder freien Sorte nach einem Reset', ''],
   lrb: ['Chance auf doppelte Wiedergeburten (ein Zehntel davon zehnfach)', '%'], prl: ['Prestige und Aufstieg brauchen eine kleinere Größenordnung', '-%'], brk: ['Wiedergeburtsbonus wächst jenseits von ×10.000 schneller', '%'],
   chc: 'Kritische Klicks hintereinander werden immer stärker, bis zehnfach', core2: 'Ein zweiter Kern erscheint, seine Klicks zählen dreifach', eks2: 'Eine volle Ekstase lässt sich noch einmal zünden: zehnfache Produktion', blitz: 'Die ersten 60 Sekunden nach einer Wiedergeburt laufen fünfmal so schnell', atem: 'Je länger ein Durchlauf dauert, desto mehr Urenergie: jede Minute +50 %, bis zu 2 Stunden',
   fav: 'Wähle eine Urenergie-Anlage, die zehnfach produziert. Die Wahl gilt für immer', aon: 'Schalter: Urenergie ×20, dafür kein Offline-Ertrag', slow: 'Schalter: Das Spiel läuft halb so schnell, dafür dreimal so viele Wiedergeburten', mem: 'Ein Feld deiner Wahl übersteht das nächste Prestige',
-  rek: 'Schlägst du den besten Durchlauf dieses Prestiges, gibt es 50 % mehr Wiedergeburten', gold: 'Jeder zehnte Durchlauf ist golden: Urenergie, Ressourcen und Klicks ×3', keepdu: 'Abteilungs-Upgrades und Evolutionen überstehen Wiedergeburten',
-  autosk: 'Der Urenergie-Skilltree kauft sich selbst', autoorb: 'Kernfunken werden von selbst gefangen, geben dann aber die Hälfte', autoall: 'Kauft Anlagen in allen Abteilungen von selbst', autorel: 'Zieht Relikte von selbst, sobald sie leicht bezahlbar sind',
+  rek: 'Schlägst du den besten Durchlauf dieses Prestiges, gibt es 50 % mehr Wiedergeburten', gold: 'Jeder zehnte Durchlauf ist golden: Urenergie, Ressourcen und Klicks ×3', keepdu: 'Bereichs-Upgrades und Evolutionen überstehen Wiedergeburten',
+  autosk: 'Der Urenergie-Skilltree kauft sich selbst', autoorb: 'Kernfunken werden von selbst gefangen, geben dann aber die Hälfte', autoall: 'Kauft Anlagen in allen Bereichen von selbst', autorel: 'Zieht Relikte von selbst, sobald sie leicht bezahlbar sind',
   start: ['Startenergie nach Resets: Zehnerpotenzen', ''],
 };
+// Frühere Abteilungen wirken in ihrem heutigen Bereich weiter
+const AREA = { 4: 3, 5: 3, 6: 7, 8: 7, 12: 11, 13: 11, 14: 11, 17: 10, 18: 9, 19: 11, 20: 2, 21: 9, 22: 10, 23: 15, 24: 16, 25: 10, 26: 11 };
 const cache = new Map();
 export function parse(str) {
   let r = cache.get(str);
@@ -32,10 +34,10 @@ export function parse(str) {
     r = str.split(' ').map(s => {
       const m = /^([a-z]+\d*)([*+=])([\d.]+(?:e[+-]?\d+)?)$/.exec(s);
       if (!m) throw new Error('Effekt unlesbar: ' + s);
-      const [, t, op, v] = m;
+      const [, t0, op, v] = m, dn = /^d(\d+)$/.exec(t0), t = dn && AREA[dn[1]] ? 'd' + AREA[dn[1]] : t0;
       if (!(t in MULT) && !(t in ADD) && !/^(d([1-9]|1\d|2[0-6])|p([1-9]|1[0-2]))$/.test(t)) throw new Error('Effekttyp unbekannt: ' + t);
       return { t, op, v: +v };
-    });
+    }).reduce((a, e) => { const o = a.find(x => x.t === e.t && x.op === '*' && e.op === '*'); if (o) o.v *= e.v; else a.push(e); return a; }, []);
     cache.set(str, r);
   }
   return r;

@@ -1,6 +1,6 @@
 // Simulierter Spieler: prüft Tempo und Fortschritt. Aufruf: node tests/sim.js [Stunden]
 import * as G from '../js/engine.js';
-import { DEPTS } from '../js/data/departments.js';
+import * as X from '../js/extras.js';
 import { CHAINS } from '../js/data/upgrades.js';
 import { fmtL } from '../js/num.js';
 const H = +process.argv[2] || 40, t0 = Date.now(), h = () => (G.S.t / 3600).toFixed(2) + 'h';
@@ -19,6 +19,7 @@ while (G.S.t < H * 3600) {
   G.tick(dt);
   if (step % (early ? 2 : 3)) continue;
   G.runAutos(false, true);
+  if (G.ascIn() === 2) G.S.x.boss.ub[G.S.u] = 1; if (X.offer()) X.choose(X.offer()[0]); X.collide(); X.dig(step % 25); X.buildMega(); if (G.S.x.star > 1500) X.ignite(); if (X.bossReady()) { G.S.x.boss.n++; G.S.x.boss.cd = G.S.t + 600; G.burst(900); } if (G.S.unl[9]) { X.addPlanet(3, ''); X.growPlanet(0); } if (!G.S.x.pair[1] && G.S.unl[3]) { X.setPair(2); X.setPair(3); }
   for (const c of CHAINS) if (G.chainOpen(c)) G.S.chn[c.id].on = 1;
   if (G.comet && Math.random() < .3) G.catchComet();
   for (const tr of ['rt', 'at']) for (const n of G.TREES[tr][0]) while ((tr !== 'rt' || G.nodeState(tr, n).cost <= G.S.rb * .5) && G.buyNode(tr, n.id));

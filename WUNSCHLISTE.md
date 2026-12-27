@@ -20,31 +20,31 @@ Status: [ ] offen, [x] fertig
 - [x] 150 erstes Prestige nach rund 10 Minuten
 
 ## Etappe 2: Abteilungen und Animationen
-- [ ] Abteilungen von 26 auf etwa 8 verkleinern, eigener Menüpunkt, leicht verständlich
-- [ ] 86 größere Abstände, 109 Mini-Mechanik, 110 Level, 111 Partner, 112 wachsendes Bild
-- [ ] 101 acht Wiedergeburts-Animationen, 102 jedes Prestige eigen, 103 Aufstieg als Film, 104 bunte Käufe
+- [x] Abteilungen von 26 auf etwa 8 verkleinern, eigener Menüpunkt, leicht verständlich
+- [x] 86 größere Abstände, 109 Mini-Mechanik, 110 Level, 111 Partner, 112 wachsendes Bild
+- [x] 101 acht Wiedergeburts-Animationen, 102 jedes Prestige eigen, 103 Aufstieg als Film, 104 bunte Käufe
 
 ## Etappe 3: Klicken, Ereignisse, Tempo
-- [ ] 77 Schwachstellen, 78 Klick-Level, 79 aufgeladener Klick, 80 Kern-Aussehen, 148 Klickeffekte
-- [ ] 81 Bosskampf, 82 Meteorschauer, 84 Supernova-Stunde
-- [ ] 87 ruhigere Zahlen, 88 Zwischenziele je Prestige, 90 Aufholen nach Reset
+- [x] 77 Schwachstellen, 78 Klick-Level, 79 aufgeladener Klick, 80 Kern-Aussehen, 148 Klickeffekte
+- [x] 81 Bosskampf, 82 Meteorschauer, 84 Supernova-Stunde
+- [x] 87 ruhigere Zahlen, 88 Zwischenziele je Prestige, 90 Aufholen nach Reset
 
 ## Etappe 4: Bank, Relikte, Prestige, Universen
-- [ ] Bank: leihen mit Zinsen, anlegen; 137 Festgeld, 138 Kredit mit Raten, 139 Bank-Level, 140 Börse (nur Spielwährung)
-- [ ] 93 Sets, 94 verschmelzen, 95 Lieblingsrelikte, 96 garantierter Fund
-- [ ] 97 Belohnung wählen, 98 Prüfungen, 99 Ränge, 100 Vorschau
-- [ ] 105 zurückreisen, 106 Universumsbosse, 107 eigene Regeln, 108 Karte
+- [x] Bank: leihen mit Zinsen, anlegen; 137 Festgeld, 138 Kredit mit Raten, 139 Bank-Level, 140 Börse (nur Spielwährung)
+- [x] 93 Sets, 94 verschmelzen, 95 Lieblingsrelikte, 96 garantierter Fund
+- [x] 97 Belohnung wählen, 98 Prüfungen, 99 Ränge, 100 Vorschau
+- [x] 105 zurückreisen, 106 Universumsbosse, 107 eigene Regeln, 108 Karte
 
 ## Etappe 5: Forschung, Maschinen, Sammeln
-- [ ] 113 Forschung braucht Zeit, 114 Warteschlange, 115 endlos, 116 Zufallsentdeckungen
-- [ ] 117 Manager mit Fähigkeiten, 118 Maschinen umbauen, 119 Riesenmaschine, 120 Überlastung
-- [ ] 121 Erfolge mit Stufen, 122 neue Geheimnisse, 123 Lexikon, 124 Rekordtafel
-- [ ] 141 Haustier, 142 Expeditionen, 143 eigenes Sonnensystem
+- [x] 113 Forschung braucht Zeit, 114 Warteschlange, 115 endlos, 116 Zufallsentdeckungen
+- [x] 117 Manager mit Fähigkeiten, 118 Maschinen umbauen, 119 Riesenmaschine, 120 Überlastung
+- [x] 121 Erfolge mit Stufen, 122 neue Geheimnisse, 123 Lexikon, 124 Rekordtafel
+- [x] 141 Haustier, 142 Expeditionen, 143 eigenes Sonnensystem
 
 ## Etappe 6: Bedienung und Klang
-- [ ] 125 Einführung, 126 Fragezeichen, 127 Was lohnt sich, 128 Größen
-- [ ] 129 Musik, 130 Klickgeräusche, 131 Klänge für große Momente, 132 Beben
-- [ ] 145 Farbthemen, 146 einklappbares Menü, 147 weniger Zahlen
+- [x] 125 Einführung, 126 Fragezeichen, 127 Was lohnt sich, 128 Größen
+- [x] 129 Musik, 130 Klickgeräusche, 131 Klänge für große Momente, 132 Beben
+- [x] 145 Farbthemen, 146 einklappbares Menü, 147 weniger Zahlen
 
 ## Nicht gewünscht
 1, 3, 9–14, 20, 22, 23, 26, 53–59, 65–67, 74, 75, 83, 85, 89, 91, 92, 133–136

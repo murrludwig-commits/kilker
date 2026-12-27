@@ -1,6 +1,6 @@
 # Elemental Universe
 
-Ein deutsches Incremental-Clicker-Spiel für iPhone, iPad und PC. Vom ersten Funken über 26 Abteilungen, 312 Relikte, Wiedergeburt, Prestige und Aufstieg bis in beliebig viele Universen. Reines HTML, CSS und JavaScript, kein Build-Schritt, keine Abhängigkeiten.
+Ein deutsches Incremental-Clicker-Spiel für iPhone, iPad und PC. Vom ersten Funken über neun Bereiche, 312 Relikte, zwei Skilltrees, Bank, Haustier und Expeditionen, Wiedergeburt, Prestige und Aufstieg bis in beliebig viele Universen. Reines HTML, CSS und JavaScript, kein Build-Schritt, keine Abhängigkeiten.
 
 ## Spielen
 
@@ -23,10 +23,11 @@ NODE_PATH=$(npm root -g) node tests/browser.cjs   # Bedienung im Browser, benöt
 | Datei | Inhalt |
 |---|---|
 | `js/num.js` | große Zahlen und Anzeige |
-| `js/engine.js` | gesamte Spiellogik ohne Oberfläche |
+| `js/engine.js` | Kern der Spiellogik ohne Oberfläche |
+| `js/extras.js` | Zusatzsysteme (Bank, Riesen, Haustier, Expeditionen, Prüfungen …), hängen sich über `X` in die Engine ein |
 | `js/save.js` | Autospeichern, Backups, Export, Cloud |
-| `js/data/` | Inhalte: Abteilungen, Upgrades, Bäume, Relikte, Universen, Ziele |
-| `js/ui/` | Seiten, Shader-Kern (`gl.js`, 2D-Ersatz in `cosmos.js`), Effekte (`fx.js`) |
+| `js/data/` | Inhalte: Bereiche, Skilltree, Bäume, Relikte, Universen, Ziele |
+| `js/ui/` | Seiten (`pages.js`, `pages2.js`), Bilder (`scenes.js`), Shader-Kern (`gl.js`, 2D-Ersatz in `cosmos.js`), Effekte (`fx.js`) |
 
 Neue Inhalte brauchen meist nur eine Zeile in `js/data/`. Boni nutzen eine kleine Effektsprache: `all*1.5` (×1,5 je Stufe), `res+0.1` (+10 % je Stufe), `crit=0.01` (addiert je Stufe). Alle Typen stehen in `js/data/effects.js`. Nach größeren Änderungen zeigt `npm run sim`, ob das Tempo noch stimmt. Neue Relikte nur am Ende ihrer Seltenheitsliste zu ergänzen genügt nicht: Die Nummern folgen der Reihenfolge und stehen in Spielständen, ein Einschub braucht also eine Umrechnung in `revive`.
 

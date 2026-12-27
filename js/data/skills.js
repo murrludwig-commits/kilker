@@ -11,7 +11,7 @@ const MAKE = { // Art: [Name, Gewicht, ab Bahn, (Bahn, Schritt, Zufall, Verstär
   click: ['Klickkraft', 10, 0, (k, s, r, g) => `click*${num(up(.25 + .05 * s) * g)}`],
   cps: ['Impuls', 5, 0, (k, s, r, g) => `cps=${+(.01 * g).toFixed(2)}`],
   crit: ['Volltreffer', 6, 3, (k, s, r, g) => `crit=${+(.01 * g).toFixed(2)} critx=${2 * g}`],
-  dept: ['Abteilung', 14, 4, (k, s, r, g, t, d) => `d${d}*${num(up(.2 + .1 * s) * g)}`],
+  dept: ['Bereich', 14, 4, (k, s, r, g, t, d) => `d${d}*${num(up(.2 + .1 * s) * g)}`],
   res: ['Ressourcen', 6, 6, (k, s, r, g) => `res*${num(1.25 * g)}`],
   cost: ['Billiger bauen', 8, 4, (k, s, r, g) => `cost*${num(up(.1 + .07 * s) * g)}`],
   rcost: ['Labor', 4, 9, (k, s, r, g) => `rcost*${num(1.5 * g)}`],
@@ -27,7 +27,7 @@ export const GIFTS = { gp: 'Sofort 10 Stück deiner besten Anlage', gt: 'Sofort 
 const FIRST = [['click', 'all', 'p0', 'click', 'all', 'cps'], ['all', 'p0', 'click', 'p1', 'all', 'cps'], ['all', 'p1', 'click', 'cost', 'p0', 'gt']];
 const rnd = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 let cacheSeed = null, cache = [];
-// plants: log10-Grundpreise der Urenergie-Anlagen, depts: Größenordnung, ab der eine Abteilung sinnvoll ist
+// plants: log10-Grundpreise der Urenergie-Anlagen, depts: Größenordnung, ab der ein Bereich sinnvoll ist
 export function ring(seed, k, plants, depts) {
   if (seed !== cacheSeed) { cacheSeed = seed; cache = []; }
   if (cache[k]) return cache[k];

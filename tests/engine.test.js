@@ -5,7 +5,9 @@ globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) =>
 const { D, fmt } = await import('../js/num.js');
 const G = await import('../js/engine.js');
 const SV = await import('../js/save.js');
-const { DEPTS } = await import('../js/data/departments.js');
+const K = await import('../js/extras.js');
+const E = await import('../js/data/extras.js');
+const { DEPTS, AREAS } = await import('../js/data/departments.js');
 const { RELICS } = await import('../js/data/relics.js');
 const { universe } = await import('../js/data/universes.js');
 const reset = f => { const s = G.fresh(); f?.(s); G.setState(s); return G.S; };
@@ -49,7 +51,7 @@ test('Prestige: Belohnungsstufen und vollständiger Reset', () => {
 test('genau drei Aufstiege je Universum, dann das nächste', () => {
   const s = reset();
   for (let i = 1; i <= 7; i++) {
-    s.pr = 40; s.at = { a0: 1 }; give(s, 1, 5000); s.uc[1] = D.of(77); assert.ok(G.ascend(), 'Aufstieg ' + i);
+    s.pr = 40; s.at = { a0: 1 }; give(s, 1, 5000); s.uc[1] = D.of(77); if (i % 3 === 0) { assert.ok(!G.canAscend(), 'der Hüter versperrt den dritten Aufstieg'); s.x.boss.ub[s.u] = 1; } assert.ok(G.ascend(), 'Aufstieg ' + i);
     assert.equal(s.asc, i); assert.equal(s.u, 1 + Math.floor(i / 3)); assert.equal(s.pr, 0); assert.equal(G.g('keepmgr') > 0, false, 'Liste beginnt nach dem Aufstieg von vorn'); assert.equal(s.at.a0, 1); assert.equal(s.uc[1].num(), 77);
   }
   assert.ok(G.ascLog(2, {}) > G.ascLog(1, {}));
@@ -63,7 +65,7 @@ test('Relikte: Anzahl, Höchstmengen, Duplikate erhöhen den Bonus', () => {
   const r = RELICS.find(x => x.t === 'all'); reset(s => { s.rel[r.id] = 1; }); const a = G.g('all'); reset(s => { s.rel[r.id] = 5; }); assert.ok(G.g('all') > a);
 });
 test('Automatisierung einzeln freischalten und einstellen', () => {
-  const s = reset(s => { s.unl[8] = 1; s.ct.rb = 1; give(s, 8, 3); give(s, 1, 10); });
+  const s = reset(s => { s.unl[7] = 1; s.ct.rb = 1; give(s, 7, 3); give(s, 1, 10); });
   G.runAutos(); assert.equal(s.own[1][0], 0); assert.ok(G.unlockAuto('b1')); assert.ok(!G.unlockAuto('b1')); G.runAutos(); assert.ok(s.own[1][0] > 0);
   s.auto.b1.on = 0; const n = s.own[1][0]; give(s, 1, 20); G.runAutos(); assert.equal(s.own[1][0], n);
 });
@@ -85,9 +87,10 @@ test('Speichern, Laden, Beschädigung, Export', async () => {
   for (let i = 0; i < 12; i++) SV.backup('n' + i); assert.ok(SV.backups().length <= 6);
   const old = JSON.parse(JSON.stringify(G.S)); delete old.chn; delete old.set.q; const v = SV.revive(JSON.stringify(old)); assert.equal(v.chn.length, 12); assert.equal(v.set.q, 2, 'ältere Stände werden ergänzt');
 });
-test('alle 26 Abteilungen haben erfüllbare, beschriftete Bedingungen', () => {
-  assert.equal(DEPTS.length, 26); reset();
-  for (const d of DEPTS) { assert.equal(d.prods.length, d.id === 1 ? 12 : 8); assert.ok(d.prods.every((_, t) => Number.isFinite(G.prodCost(d.id, t).c0) && G.prodCost(d.id, t).lg > 0)); for (const c of d.need) { assert.equal(typeof G.condOk(c), 'boolean'); assert.ok(!/undefined/.test(G.condText(c))); } }
+test('neun Bereiche mit erfüllbaren, beschrifteten Bedingungen; alte Stände mit 26 Abteilungen werden übernommen', () => {
+  assert.equal(AREAS.length, 9); reset();
+  for (const d of AREAS) { assert.equal(d.prods.length, d.id === 1 ? 12 : 8); assert.ok(d.prods.every((_, t) => Number.isFinite(G.prodCost(d.id, t).c0) && G.prodCost(d.id, t).lg > 0)); for (const c of d.need) { assert.equal(typeof G.condOk(c), 'boolean'); assert.ok(!/undefined/.test(G.condText(c))); assert.ok(!['res', 'own'].includes(c[0]) || AREAS.some(a => a.id === c[1])); } if (d.from > 1) assert.ok(!DEPTS[d.from - 1].gone); }
+  const s = reset(s => { for (let i = 1; i < 27; i++) s.unl[i] = 1; s.res[8] = D.of(500); s.own[5] = [9, 9]; s.mgr[14] = { l: 1, s: 0 }; s.auto.b5 = { on: 1, cfg: 2 }; }); assert.equal(s.unl.filter(Boolean).length, 9); assert.ok(s.res[7].num() >= 499); assert.equal(s.mgr[14], null); assert.ok(!s.auto.b5); G.tick(1); assert.ok(Number.isFinite(G.L()) || s.tot[1].zero);
 });
 
 test('Ekstase und Kernfunken', () => {
@@ -159,7 +162,7 @@ test('Eine Wiedergeburt kostet immer 100.000, egal wie viele man schon hat', () 
 });
 test('Anlagen kaufen sich ab der ersten Wiedergeburt kostenlos, der Skilltree mit dem Feld Baumpfleger', () => {
   let s = reset(s => give(s, 1, 6)); assert.ok(!G.unlockAuto('b1') && !G.unlockAuto('up')); G.runAutos(); assert.equal(s.own[1][0], 0);
-  G.rebirth(); s = G.S; assert.ok(s.res[8].zero && G.unlockAuto('b1') && !G.unlockAuto('up') && !G.unlockAuto('click')); s.rt.w0 = 1; s.rb = 20; assert.ok(G.buyNode('rt', 'a1')); assert.equal(s.auto.up.on, 1, 'läuft sofort'); give(s, 1, 8); G.recalc();
+  G.rebirth(); s = G.S; assert.ok(G.unlockAuto('b1') && !G.unlockAuto('up') && !G.unlockAuto('click')); s.rt.w0 = 1; s.rb = 20; assert.ok(G.buyNode('rt', 'a1')); assert.equal(s.auto.up.on, 1, 'läuft sofort'); give(s, 1, 8); G.recalc();
   const u = s.ct.up; G.runAutos(); assert.ok(s.own[1][0] > 0 && s.ct.up > u);
   give(s, 1, 23); s.rb = s.rbt = 50; s.auto.click = { on: 1, cfg: 0 }; s.auto.up.cfg = 1; assert.ok(G.prestige()); assert.deepEqual(G.S.auto, { b1: { on: 1, cfg: 2 }, up: { on: 1, cfg: 1 } });
   s = reset(s => { s.rb = 1e6; s.rt = { a4: 1 }; }); assert.ok(G.buyNode('rt', 'a5')); assert.equal(G.autoCfg('rb'), 'x10', 'setzt nicht ständig zurück');
@@ -171,7 +174,7 @@ test('Prestige springt nicht: Wiedergeburtsbonus gebremst, einzigartige Relikte 
 });
 test('Mehr Anlagen: alte Stände mit fünf Anlagen wachsen mit, neue produzieren', async () => {
   const old = G.fresh(); old.own = old.own.map(() => [7, 1, 0, 0, 0]); const s = SV.revive(JSON.stringify(old)); G.setState(s);
-  assert.equal(G.S.own[1].length, 12); assert.equal(G.S.own[2].length, 8); assert.deepEqual(G.S.own[1].slice(0, 6), [7, 1, 0, 0, 0, 0]); assert.equal(new Set(DEPTS.flatMap(d => d.prods)).size, 12 + 25 * 8, 'Namen eindeutig');
+  assert.equal(G.S.own[1].length, 12); assert.equal(G.S.own[2].length, 8); assert.deepEqual(G.S.own[1].slice(0, 6), [7, 1, 0, 0, 0, 0]); assert.equal(new Set(DEPTS.flatMap(d => d.prods)).size, 12 + 8 * 8, 'Namen eindeutig');
   reset(s => { s.own[1] = [3]; }); assert.deepEqual(G.S.own[1], [3, ...Array(11).fill(0)]);
   for (let t = 5; t < 12; t++) { reset(s => give(s, 1, 60)); const b = G.prodE; assert.equal(G.buyProd(1, t, 1), 1); G.recalc(); assert.ok(G.prodE > b); }
 });
@@ -179,4 +182,41 @@ test('Auto-Wiedergeburt: große feste Werte und mitwachsende Stufen', () => {
   const o = G.AUTO.rb.opts, at = v => o.findIndex(x => x[0] === v); assert.equal(o[at(1e15)][1], '1 Brd'); assert.equal(at(1e15), 9, 'alte Einstellungen behalten ihre Nummer'); assert.ok(at(1e200) > 0);
   const run = (v, rb, e) => { const s = reset(s => { s.pr = 2; s.ct.rb = 1; s.rb = s.rbt = rb; s.auto.rb = { on: 1, cfg: at(v) }; give(s, 1, e); }), g = G.rbGain(); G.runAutos(); return [s.rb > rb, g]; };
   assert.ok(run('x10', 1e6, 11)[0], '1e6 möglich mal 10 aus der Liste sind 9 Mio oder mehr'); assert.ok(!run('x100', 1e6, 11)[0]); assert.ok(run('x10', 0, 5)[0]); assert.ok(!run(1e18, 1e6, 20)[0]); assert.ok(run(1e18, 1e6, 23)[0]);
+});
+const wait = (s, x) => { s.t += x; };
+test('Forschung läuft mit Zeit und Warteschlange, Bekanntes geht schneller', () => {
+  const s = reset(s => { s.unl[15] = 1; give(s, 15, 30); }); for (let i = 0; i < 3; i++) assert.ok(G.buyRs('e1')); assert.ok(!G.buyRs('e1'), 'höchstens drei Stufen'); assert.ok(!G.rsState('e2').open); assert.equal(s.rs.e1, undefined);
+  G.tick(13); assert.equal(s.rs.e1, 1); assert.ok(G.buyRs('e2')); G.tick(120); assert.equal(s.rs.e1, 3); assert.equal(s.rs.e2, 1); assert.ok(G.rsTime('e1', 0) < 1); for (let i = 0; i < 9; i++) G.buyRs('m1'); assert.ok(s.x.rq.length <= G.RQ_MAX);
+});
+test('Bereiche: Level, Partner, kleine Spiele', () => {
+  const s = reset(s => { for (const a of AREAS) { s.unl[a.id] = 1; s.own[a.id][0] = 10; } }); const p = G.rate[2]; assert.ok(K.setPair(2) && K.setPair(3) && !K.setPair(7)); G.recalc(); assert.ok(G.rate[2] > p + .5); assert.ok(!K.setPair(1));
+  for (let i = 0; i < 40; i++) G.tick(10); assert.ok(K.levelOf(2) > 0); assert.ok(K.collide() && !K.collide()); give(s, 3, 20); assert.equal(K.mix(0, 2).neu, 5); assert.ok(!K.mix(0, 2).neu);
+  assert.ok(K.setGal(1) && !K.setGal(2)); s.x.star = 600; assert.ok(K.ignite() > 600); assert.equal(s.x.star, 0); s.x.dig.e = 30; let n = 0; for (let i = 0; i < 25 && !n; i++) n = K.dig(i)?.done ? 1 : 0; assert.ok(n, 'beide Relikte gefunden, neues Feld');
+  const got = new Set(E.MIX.map(m => m[2])); for (let i = 4; i < E.ELEMENTS.length; i++) assert.ok(got.has(i), E.ELEMENTS[i] + ' ist herstellbar'); const have = new Set([0, 1, 2, 3]); for (let k = 0; k < 30; k++) for (const [a, b, c] of E.MIX) if (have.has(a) && have.has(b)) have.add(c); assert.equal(have.size, E.ELEMENTS.length);
+});
+test('Bank: Festgeld, Kredit, Börse, Prestige schließt die Konten', () => {
+  const s = reset(s => { give(s, 1, 8); s.own[1][0] = 50; }); assert.ok(!K.deposit(0), 'erst nach der ersten Wiedergeburt'); s.ct.rb = 1; assert.ok(K.deposit(0) && !K.deposit(0)); assert.ok(Math.abs(s.res[1].num() - 5e7) < 10); assert.ok(K.withdraw(0).early); assert.ok(Math.abs(s.res[1].num() - 1e8) < 100);
+  K.deposit(0); wait(s, 601); const w = K.withdraw(0); assert.ok(!w.early && 10 ** w.l >= 7.4e7); assert.equal(s.x.bank.coins, 11); const p = G.prodE; assert.ok(K.loan(0) && !K.loan(0)); assert.ok(G.prodE < p, 'Rate geht ab'); for (let i = 0; i < 170; i++) G.tick(10); assert.equal(s.x.bank.debt, 0); assert.equal(s.x.bank.coins, 13);
+  const st = s.x.bank.st[0]; st.p = 5; assert.equal(K.trade(0, 2), 2); st.p = 11; assert.equal(K.trade(0, -99), -2); assert.ok(Math.abs(s.x.bank.coins - 25) < 1e-9 && s.sec[22]); K.deposit(1); give(s, 1, 60); s.rb = s.rbt = 90; assert.ok(G.prestige()); assert.deepEqual(s.x.bank.dep, []); assert.ok(s.x.bank.coins > 20);
+});
+test('Riese: Klicks schaden, Belohnung, Ablauf', () => {
+  const s = reset(s => { s.ct.click = 200; s.best = 9; s.own[1][0] = 5; }); assert.ok(K.startBoss() && !K.startBoss()); for (let i = 0; i < 400 && K.boss; i++) G.click(); assert.equal(s.x.boss.n, 1); assert.ok(!K.bossReady()); wait(s, 700); assert.ok(K.startBoss()); wait(s, 40); G.tick(1); assert.equal(K.boss, null); assert.equal(s.x.boss.n, 1);
+});
+test('Prestige: Auswahl, Zwischenziele, Ränge, Prüfungen', () => {
+  const s = reset(s => { give(s, 1, 20); s.rb = s.rbt = 90; s.own[1][0] = 1; }); G.tick(1); assert.equal(s.x.steps, 4); assert.ok(G.prestige()); assert.equal(s.x.steps, 0); assert.equal(s.x.pick.off.length, 3); assert.ok(K.choose(s.x.pick.off[1])); assert.equal(s.x.pick.off, null); assert.equal(K.rankOf(), 0);
+  assert.ok(K.startTrial(0)); assert.ok(G.click().v.zero); give(s, 1, 60); G.tick(1); assert.equal(K.trialTier(0), 1); assert.equal(s.ch.act, null); assert.equal(G.chGoal(0, 0), 46);
+});
+test('Relikte: Sets, Vitrine, Verschmelzen, garantierter Fund', () => {
+  for (const q of E.RSETS) assert.ok(q.ids.length >= 3, q.name); const s = reset(s => { s.rel[0] = 9; s.rel[1] = 5; s.unl[16] = 1; }); assert.equal(K.spare(0), 12); const m = K.meld(0); assert.equal(RELICS[m.list[0].id].r, 1); assert.equal(K.spare(0), 2); assert.ok(s.rel[0] >= 1 && s.rel[1] >= 1); assert.equal(K.meld(0), null);
+  assert.ok(K.vitrine(0)); assert.ok(!K.vitrine(99)); assert.ok(K.vitrine(0)); assert.deepEqual(s.x.vit, []); s.x.pity = G.PITY - 1; const r = G.draw(1, 1, true); assert.ok(RELICS[r.list[0].id].r >= 5);
+});
+test('Kosmos: Haustier, Expeditionen, Sonnensystem, Weltmaschine, Manager, Bauteile', () => {
+  const s = reset(s => { s.ct.rb = 1; for (const d of [3, 7, 9, 10]) { s.unl[d] = 1; give(s, d, 30); } s.mc[0] = { 2: 5 }; s.mgr[1] = { l: 0, s: 0 }; });
+  assert.ok(K.adopt(1, 'Lumi') && !K.adopt(0, 'x')); assert.ok(K.feed() && !K.feed()); assert.ok(K.petLevel() >= 1); assert.ok(K.send(0, 0) && !K.send(0, 1) && !K.send(1, 0)); assert.equal(K.land(0), null); wait(s, 1801); assert.equal(K.land(0).coins, 2);
+  assert.ok(K.addPlanet(3, 'Erde')); assert.ok(s.sec[12]); assert.ok(K.growPlanet(0)); assert.equal(s.x.sol[0].l, 2); assert.ok(K.buildMega() && !K.buildMega()); G.tick(601); assert.equal(s.x.mega.i, 1); assert.ok(K.setMod(0, 1)); assert.ok(G.breakdown('click').some(x => x[0] === 'Bauteile')); assert.ok(K.mgrOf(1)); assert.ok(K.reroll(1) && !K.reroll(1)); assert.ok(K.overload() && !K.overload());
+});
+test('Universen: Zurückreisen und eigene Regel, Aufholen nach Reset, Speichern der Zusatzsysteme', () => {
+  const s = reset(s => { s.u = 2; s.asc = 3; s.ct.pr = 9; s.own[1][0] = 9; }); assert.ok(K.visit(1)); assert.equal(G.mechKind(), 'spark'); assert.ok(!K.visit(3)); G.tick(5); assert.ok(G.ucOf(1).num() > 0); K.visit(2); assert.equal(G.cu(), 2);
+  s.ct.run = 1; s.x.pk = 9999; G.recalc(); const a = G.speed; s.x.pk = 0; G.recalc(); assert.ok(Math.abs(a / G.speed - 3) < 1e-6);
+  s.x.sol = [{ t: 1, l: 3, n: 'Test' }]; s.x.el.push(5); s.x.pick.off = [1, 2, 3]; s.x.exp[1] = { i: 2, end: 99 }; const v = SV.revive(JSON.stringify(s)); assert.deepEqual([v.x.sol, v.x.el, v.x.pick.off, v.x.exp], [s.x.sol, s.x.el, s.x.pick.off, s.x.exp]); const o = JSON.parse(JSON.stringify(G.fresh())); delete o.x; assert.ok(SV.revive(JSON.stringify(o)).x.bank);
 });

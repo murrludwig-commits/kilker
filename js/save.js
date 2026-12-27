@@ -27,8 +27,9 @@ const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 export function revive(data) {
   const raw = JSON.parse(data), base = G.fresh();
   const merge = (b, r) => {
+    if (b === null) return r ?? null; // leere Plätze können alles enthalten
     if (b instanceof D) return typeof r === 'string' || typeof r === 'number' ? D.of(r) : b;
-    if (Array.isArray(b)) return Array.isArray(r) ? (b.length ? b.map((x, i) => (r[i] === undefined || r[i] === null ? x : x === null ? r[i] : merge(x, r[i]))) : r) : b;
+    if (Array.isArray(b)) return Array.isArray(r) ? (b.length ? [...b.map((x, i) => (r[i] === undefined || r[i] === null ? x : x === null ? r[i] : merge(x, r[i]))), ...r.slice(b.length)] : r) : b;
     if (isObj(b)) { if (!isObj(r)) return b; const o = { ...r }; for (const k in b) o[k] = k in r ? merge(b[k], r[k]) : b[k]; return o; }
     return typeof r === 'string' || Number.isFinite(r) ? r : b; // Einstellungen dürfen Zahl oder Text sein
   };

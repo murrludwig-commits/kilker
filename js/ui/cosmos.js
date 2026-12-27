@@ -5,7 +5,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let q = 2, pal = null, bg, bx, cv, cx, W = 0, H = 0, CW = 0, CH = 0, dprB = 1, dprC = 1, neb = null, stars = [], parts = [], floats = [], waves = [], pulse = 0, stage = 0, shoot = null, coreCol = '#ffcf5c', coreCol2 = '#ff6b6b';
 export const STAGES = ['Urfunke', 'Teilchenwolke', 'Atom', 'Molekül', 'Kristall', 'Weltmaschine', 'Planet', 'Stern', 'Galaxie', 'Schwarzes Loch', 'Universum', 'Multiversum'];
 export const dev = { force: null }; // nur für Bildprüfungen
-export function stageOf(unl) { if (dev.force !== null) return dev.force; let s = 0; [[2, 1], [3, 2], [4, 3], [6, 4], [7, 5], [9, 6], [10, 7], [11, 8], [12, 9], [13, 10], [14, 11]].forEach(([d, v]) => { if (unl[d]) s = Math.max(s, v); }); return s; }
+export const stageOf = n => dev.force ?? n;
 
 const glow = new Map();
 function sprite(c) { // vorgerechneter Leuchtpunkt
@@ -114,9 +114,21 @@ export function setPalette(p) { pal = p; coreCol = p.a; coreCol2 = p.b; GLV.colo
 export function setQuality(v) { q = v; if (!v) GLV.clear(); resize(); sizeCore(); }
 export const setStage = s => { if (s !== stage) { prev = stage; stage = s; tr = CW && !reduce.matches ? 0 : 1; } };
 
+// Klickspuren: Funken, Sterne, Ringe, Herzen, Konfetti, Blitze
+let trail = 0; export const setTrail = n => { trail = n; };
+const TR_COL = ['#ff5d73', '#ffcf5c', '#5ff0c0', '#5db4ff', '#c79bff', '#ff8ae2'];
+function mark(x, p, a) {
+  x.globalAlpha = Math.min(1, a * 1.4); x.fillStyle = x.strokeStyle = p.c; const s = p.r * 1.1; x.save(); x.translate(p.x, p.y); x.rotate(p.w + (1 - a) * p.o);
+  if (p.k === 1) { x.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? s * .45 : s, w = i * .628 - 1.57; x.lineTo(Math.cos(w) * q, Math.sin(w) * q); } x.fill(); }
+  else if (p.k === 2) { x.lineWidth = 2.5; x.beginPath(); x.arc(0, 0, s * (2.4 - a * 1.8), 0, TAU); x.stroke(); }
+  else if (p.k === 3) { x.rotate(-p.w - (1 - a) * p.o); x.beginPath(); x.moveTo(0, s); x.bezierCurveTo(-s * 1.7, -s * .2, -s * .8, -s * 1.3, 0, -s * .4); x.bezierCurveTo(s * .8, -s * 1.3, s * 1.7, -s * .2, 0, s); x.fill(); }
+  else if (p.k === 4) x.fillRect(-s * .9, -s * .4, s * 1.8, s * .8);
+  else { x.lineWidth = 2.5; x.beginPath(); x.moveTo(-s * 1.6, 0); x.lineTo(-s * .4, -s * .7); x.lineTo(s * .2, s * .6); x.lineTo(s * 1.7, -s * .2); x.stroke(); }
+  x.restore(); x.globalAlpha = 1;
+}
 export function hit(px, py, text, crit) {
   pulse = 1; sprV -= crit ? 3.2 : 1.7; heat = Math.min(1, heat + .07); const x = px ?? CW / 2, y = py ?? CH / 2;
-  if (q) for (let i = 0; i < (crit ? 22 : 7) * q / 2; i++) { const a = rnd(TAU), v = rnd(crit ? 260 : 150, 40); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: rnd(.9, .4), m: .9, r: rnd(9, 4), c: i % 2 ? coreCol : coreCol2 }); }
+  if (q) for (let i = 0; i < (crit ? 22 : 7) * q / 2; i++) { const a = rnd(TAU), v = rnd(crit ? 260 : 150, 40); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: rnd(.9, .4), m: .9, r: rnd(9, 4), k: trail, w: rnd(TAU), o: rnd(6, -6), c: trail ? TR_COL[Math.floor(rnd(6))] : i % 2 ? coreCol : coreCol2 }); }
   if (parts.length > 260) parts.splice(0, parts.length - 260);
   if (text) { floats.push({ x: x + rnd(18, -18), y: y - 12, l: 1, text, crit }); if (floats.length > 24) floats.shift(); }
 }
@@ -199,6 +211,6 @@ function frame(now) {
   if (white) dot(x, CW / 2, CH / 2, R * (.5 + white * 1.3), '#ffffff', white);
   let o = 0; for (const p of orbit) { p.l += dt / p.d; if (p.l >= 1) { pulse = Math.max(pulse, .5); continue; } const u = p.l, e = u * u, w = Math.sin(u * Math.PI); for (let j = 0; j < 3; j++) { const f = Math.max(0, e - j * .03); dot(x, p.x + (CW / 2 - p.x) * f + p.sx * w, p.y + (CH / 2 - p.y) * f + p.sy * w, 8 - j * 2, coreCol, .9 - j * .25); } orbit[o++] = p; } orbit.length = o;
   waves = waves.map(w => w + dt * 1.3).filter(w => w < 1); for (const w of waves) { x.globalAlpha = 1 - w; x.strokeStyle = coreCol; x.lineWidth = 6 * (1 - w); x.beginPath(); x.arc(CW / 2, CH / 2, R * (.5 + w * 1.6), 0, TAU); x.stroke(); }
-  let n = 0; for (const p of parts) { p.l -= dt; if (p.l <= 0) continue; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .96; p.vy *= .96; dot(x, p.x, p.y, p.r, p.c, p.l / p.m); parts[n++] = p; } parts.length = n;
+  let n = 0; for (const p of parts) { p.l -= dt; if (p.l <= 0) continue; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .96; p.vy *= .96; p.k ? mark(x, p, p.l / p.m) : dot(x, p.x, p.y, p.r, p.c, p.l / p.m); parts[n++] = p; } parts.length = n;
   n = 0; x.textAlign = 'center'; for (const f of floats) { f.l -= dt * 1.1; if (f.l <= 0) continue; f.y -= dt * 60; x.globalAlpha = Math.min(1, f.l * 1.6); x.font = `700 ${f.crit ? 30 : 19}px "Saira Extra Condensed","Saira",sans-serif`; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,.55)'; x.strokeText(f.text, f.x, f.y); x.fillStyle = f.crit ? coreCol2 : '#fff'; x.fillText(f.text, f.x, f.y); floats[n++] = f; } floats.length = n; x.globalAlpha = 1;
 }

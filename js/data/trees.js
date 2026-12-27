@@ -7,9 +7,10 @@ export const RESEARCH = [
   branch('z', 'Zeit', 248, [['Schichtplan', 'off+0.2 offh=2', 3], ['Zeitsprung', 'ab2=1'], ['Taktverkürzung', 'speed*1.05', 3], ['Langzeitspeicher', 'offh=4', 4], ['Relativität', 'speed*1.05', 5], ['Kurze Pausen', 'cool=0.08', 5], ['Nachtwache', 'off+0.3', 5], ['Zeitkristallzucht', 'd17*5', 5], ['Gestauchte Ära', 'speed*1.08', 5], ['Ewiger Moment', 'speed+0.01', 0]]),
   branch('k', 'Kosmologie', 262, [['Teleskop', 'ev=0.15', 3], ['Planetenkunde', 'd9*4', 3], ['Sternatlas', 'd10*4', 3], ['Galaxiendynamik', 'd11*5', 3], ['Kometenruf', 'ab5=1'], ['Ereignishorizont', 'd12*5 evp+0.2', 5], ['Kosmische Inflation', 'all*20', 5], ['Dunkle Energie', 'd19*10 d20*10', 5], ['Multiversumstheorie', 'uni+0.2', 5], ['Kosmische Expansion', 'uni+0.05', 0]]),
   branch('g', 'Geist', 322, [['Neugier', 'd15*2', 3], ['Archäologie', 'd16*2', 3], ['Zufallslehre', 'luck+0.1', 5], ['Kritsturm', 'ab3=1'], ['Wahrscheinlichkeit', 'crit=0.02 critx=3', 5], ['Lehre vom Neubeginn', 'rbn+0.2', 5], ['Methodik', 'rcost*2', 5], ['Kollektives Wissen', 'd15*5', 5], ['Erleuchtung', 'rbp+0.5', 5], ['Unendlicher Geist', 'd15*1.5', 0]]),
+  { key: 'u', name: 'Grenzenlos', hue: 0, nodes: [['Ewige Energie', 'all*20'], ['Ewige Fülle', 'res*1.3'], ['Ewige Hand', 'click*100'], ['Ewiges Glück', 'luck+0.05']].map(([name, fx], i) => ({ id: 'u' + (i + 1), i: 8, add: 6 + i * 2, name, fx, max: 0 })) },
 ];
 export const R_NODES = Object.fromEntries(RESEARCH.flatMap(b => b.nodes.map(n => [n.id, { ...n, branch: b }])));
-export const researchCost = (n, lvl) => 1 + n.i * 1.55 + (n.i > 5 ? (n.i - 5) * .8 : 0) + lvl * (n.max ? .75 : 1.3); // log10
+export const researchCost = (n, lvl) => 1 + (n.add || 0) + n.i * 1.55 + (n.i > 5 ? (n.i - 5) * .8 : 0) + lvl * (n.max ? .75 : 1.3); // log10
 
 // Bäume: Felder mit Kosten c, Kostenfaktor inc je Stufe, max 0 = endlos
 const N = (id, name, fx, cost, max, x, y, req = [], inc = 1.6) => ({ id, name, fx, cost, max, x, y, req, inc });
