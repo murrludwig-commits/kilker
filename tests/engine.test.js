@@ -121,8 +121,7 @@ test('Seelenstrom schreibt 10 % pro Sekunde ohne Reset gut, auch offline', () =>
 test('Bäume: jeder Vorgänger existiert und jeder Knoten ist erreichbar', () => {
   for (const [list] of Object.values(G.TREES)) { const got = new Set(); for (let i = 0; i < 20; i++) for (const n of list) if (!n.req.length || n.req.some(r => got.has(r))) got.add(n.id); assert.equal(got.size, list.length); for (const n of list) for (const r of n.req) assert.ok(list.some(x => x.id === r), n.id + ' braucht ' + r); }
 });
-test('Vollendete Seele: jede Wiedergeburt gibt 2 % statt 1 %, letzter Knoten im Baum', () => {
-  reset(s => { s.rb = 100; }); assert.ok(Math.abs(10 ** G.rebirthLog(100) - 2) < 1e-9);
-  reset(s => { s.rb = 100; s.rt = { r28: 1 }; }); assert.ok(Math.abs(10 ** G.rebirthLog(100) - 3) < 1e-9); assert.ok(Math.abs(G.rbShare() - .02) < 1e-12);
-  const list = G.TREES.rt[0], last = list.find(n => n.id === 'r28'); assert.ok(list.every(n => n === last || n.y < last.y));
+test('Vollendete Seele: letzter Knoten, fünf Stufen, Urenergie ×10 und Wiedergeburten ×5 je Stufe', () => {
+  reset(s => { give(s, 1, 5); s.rt = { r28: 5 }; }); assert.equal(G.rbGain(), 3125); assert.ok(Math.abs(G.g('all') - 5) < .5); assert.ok(Math.abs(G.rbShare() - .01) < 1e-12);
+  const list = G.TREES.rt[0], last = list.find(n => n.id === 'r28'); assert.equal(last.max, 5); assert.ok(list.every(n => n === last || n.y < last.y));
 });

@@ -12,7 +12,7 @@ export const MULT = { // werden als log10 aufsummiert
 export const ADD = { // werden addiert
   crit: ['Kritische Chance', '%'], critx: ['Kritischer Multiplikator', 'x'], cps: ['Klick erhält Anteil der Sekundenproduktion', '%'], offh: ['Offline-Dauer', 'Std'],
   syn: ['Synergie aller Abteilungen', '%'], ms: ['Meilensteinstärke', '%'], ev: ['Kometenhäufigkeit', '%'], prx: ['Prestige-Exponent', '%'],
-  rb1: ['Urenergie je Wiedergeburt zusätzlich', '%'], rbpas: ['Mögliche Wiedergeburten pro Sekunde ohne Reset gutgeschrieben', '%'], orb: ['Kernfunken erscheinen häufiger', '%'], eks: ['Ekstase hält länger', 's'], cool: ['Abklingzeit der Fähigkeiten', '-%'],
+  rbpas: ['Mögliche Wiedergeburten pro Sekunde ohne Reset gutgeschrieben', '%'], orb: ['Kernfunken erscheinen häufiger', '%'], eks: ['Ekstase hält länger', 's'], cool: ['Abklingzeit der Fähigkeiten', '-%'],
   keepmgr: 'Manager überstehen Prestige', keepauto: 'Automatisierungen überstehen Prestige', keeprs: 'Forschung übersteht Prestige', keepunl: 'Abteilungen bleiben nach Prestige offen',
   keepmc: 'Maschinen überstehen Prestige', keepup: 'Allgemeine Upgrades überstehen Wiedergeburt', autorb: 'Schaltet Auto-Wiedergeburt frei', autopr: 'Schaltet Auto-Prestige frei', mauto: 'Automatisiert die Universumsmechanik',
   ab1: 'Fähigkeit „Überladung“', ab2: 'Fähigkeit „Zeitsprung“', ab3: 'Fähigkeit „Kritsturm“', ab4: 'Fähigkeit „Kostenkollaps“', ab5: 'Fähigkeit „Kometenruf“',
