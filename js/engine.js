@@ -3,7 +3,7 @@ import { D, ladd, fmt, fmtL } from './num.js';
 import { apply, parse, value } from './data/effects.js';
 import * as DP from './data/departments.js';
 import { UPGRADES, COMBOS, CHAINS, MACHINES, M_VAL, RECIPES, ABILITIES, WEATHER, LAWS } from './data/upgrades.js';
-import { RESEARCH, R_NODES, researchCost, REBIRTH_TREE, PRESTIGE_TREE, ASC_TREE } from './data/trees.js';
+import { RESEARCH, R_NODES, researchCost, REBIRTH_TREE, PRESTIGE_TREE, ASC_TREE, RETIRED } from './data/trees.js';
 import { universe, UM_COST, UM_BASE, UM_GROW, techCost } from './data/universes.js';
 import { RELICS, RARITIES, BY_RARITY, SET_FX, CHESTS } from './data/relics.js';
 import { ACHS, MISSION_KINDS, MISSION_ORDER, STEPS } from './data/goals.js';
@@ -31,6 +31,7 @@ export function fresh() {
 }
 export let S = fresh();
 export const setState = s => { S = s;
+  for (const [t, cur] of [['rt', 'seeds'], ['pt', 'pp']]) for (const id in RETIRED[t]) if (S[t][id]) { const [c, f] = RETIRED[t][id]; for (let i = 0; i < S[t][id]; i++) S[cur] = S[cur].add(D.of(Math.ceil(c * f ** i))); delete S[t][id]; }
   if (S.rt.r11 > 1) { for (let i = 1; i < S.rt.r11; i++) S.seeds = S.seeds.add(D.of(Math.ceil(15 * 1.7 ** i))); S.rt.r11 = 1; } // früher „Seelenschwarm“ mit fünf Stufen: überzählige erstatten
   dirty(); recalc(); fillMissions(); };
 const listeners = [];
@@ -585,8 +586,10 @@ export const rbPrice = () => { const x = Math.log10(1 + Math.max(S.rbs, S.rb / 1
 export const rbMoney = () => Math.min(S.res[1].log10(), L()); // Kontostand; geschenkte Startenergie zählt nicht
 // Bis 1 Milliarde auf einmal gilt genau Kontostand / Preis, darüber wächst die Menge langsamer (sonst sprengt sie später jede Zahl)
 const RB_SOFT = 9;
-const rbRaw = () => { if (S.ch.act) return 0; const y = rbMoney() - rbPrice(); return 10 ** Math.min(299, y <= RB_SOFT ? y : RB_SOFT * Math.sqrt(1 + 2 * (y - RB_SOFT) / RB_SOFT)); };
-export const rbGain = () => Math.floor(rbRaw() * (1 + 1e-9));
+const rbRaw = () => { if (S.ch.act) return 0; const y = rbMoney() - rbPrice(); return 10 ** Math.min(290, y <= RB_SOFT ? y : RB_SOFT * Math.sqrt(1 + 2 * (y - RB_SOFT) / RB_SOFT)); };
+export const rbPaid = () => Math.floor(rbRaw() * (1 + 1e-9)); // so viele reicht das Geld
+export const rbMult = () => 10 ** g('rbn'); // Vervielfacher aus den Bäumen
+export const rbGain = () => Math.floor(rbPaid() * rbMult() * (1 + 1e-9));
 export const rbPassive = () => (S.ch.act ? 0 : Math.min(1, g('rbpas')) * rbGain()); // pro Sekunde
 function flowRb(dt) { // Seelenstrom: schreibt laufend einen Anteil gut, Energie und Durchlauf bleiben
   const p = Math.min(.99, g('rbpas')), n = p ? rbGain() : 0; if (!n) return;

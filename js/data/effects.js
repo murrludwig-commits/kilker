@@ -7,7 +7,7 @@ export const MULT = { // werden als log10 aufsummiert
   all: 'Urenergie-Produktion', res: 'Ressourcen aller Abteilungen', click: 'Klickkraft', cost: 'Anlagenkosten geteilt durch',
   ucost: 'Upgradekosten geteilt durch', rcost: 'Forschungskosten geteilt durch', seed: 'Seelenfunken', pp: 'Prestigekerne', uni: 'Universumswährungen',
   fus: 'Maschinenwirkung', mgr: 'Managerwirkung', luck: 'Reliktglück', speed: 'Spielgeschwindigkeit', off: 'Offline-Ertrag',
-  rbp: 'Wiedergeburtsbonus', rbc: 'Wiedergeburtspreis geteilt durch', prm: 'Prestige-Multiplikator', ascm: 'Aufstiegsbonus', evp: 'Ereignisstärke', chn: 'Kettenwirkung', msn: 'Missionsbelohnung',
+  rbp: 'Wiedergeburtsbonus', rbc: 'Wiedergeburtspreis geteilt durch', rbn: 'Erhaltene Wiedergeburten', prm: 'Prestige-Multiplikator', ascm: 'Aufstiegsbonus', evp: 'Ereignisstärke', chn: 'Kettenwirkung', msn: 'Missionsbelohnung',
 };
 export const ADD = { // werden addiert
   crit: ['Kritische Chance', '%'], critx: ['Kritischer Multiplikator', 'x'], cps: ['Klick erhält Anteil der Sekundenproduktion', '%'], offh: ['Offline-Dauer', 'Std'],

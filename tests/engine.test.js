@@ -106,7 +106,9 @@ test('Wiedergeburten: Kontostand geteilt durch Preis, ohne Obergrenze', () => {
   reset(s => give(s, 1, 5 + l(7.9))); assert.equal(G.rbGain(), 7);
   reset(s => give(s, 1, 10)); assert.equal(G.rbGain(), 1e5); G.S.res[1] = D.log(6); assert.equal(G.rbGain(), 10, 'ausgegebene Energie zählt nicht');
   reset(s => { s.res[1] = D.log(12); }); assert.equal(G.rbGain(), 0, 'Startenergie zählt nicht');
-  reset(s => { give(s, 1, 5); s.rt = { r0: 1, r2: 1 }; }); assert.equal(G.rbGain(), 2);
+  reset(s => { give(s, 1, 5); s.rt = { r0: 1, x2: 1 }; }); assert.equal(G.rbGain(), 2);
+  reset(s => { give(s, 1, 5 + l(3)); s.rt = { x2: 1, x5: 1, x10: 1, x100: 1 }; s.pt = { y2: 1, y5: 1, y10: 1, y100: 1 }; }); assert.equal(G.rbPaid(), 3); assert.equal(G.rbGain(), 3e8, 'alle Vervielfacher zusammen');
+  const o = reset(s => { s.rt = { r2: 2 }; s.pt = { p19: 1 }; }); assert.equal(o.seeds.num(), 9); assert.equal(o.pp.num(), 20); assert.deepEqual([o.rt, o.pt], [{}, {}], 'alte Knoten erstattet');
   reset(s => { give(s, 1, 1e5); s.rb = 1e150; }); assert.ok(Number.isFinite(G.rbGain()) && Number.isFinite(G.rbPrice()));
 });
 test('Seelenstrom schreibt 10 % pro Sekunde ohne Reset gut, auch offline', () => {
@@ -115,4 +117,7 @@ test('Seelenstrom schreibt 10 % pro Sekunde ohne Reset gut, auch offline', () =>
   assert.ok(G.rbGain() > 2e4, 'das Gutschreiben frisst die möglichen Wiedergeburten nicht auf'); assert.ok(G.offline(60).rb > 0);
   reset(s => give(s, 1, 10)); G.tick(1); assert.equal(G.S.rb, 0, 'ohne Seelenstrom nichts');
   const o = reset(s => { s.rt = { r11: 5 }; }); assert.equal(o.rt.r11, 1); assert.ok(!o.seeds.zero);
+});
+test('Bäume: jeder Vorgänger existiert und jeder Knoten ist erreichbar', () => {
+  for (const [list] of Object.values(G.TREES)) { const got = new Set(); for (let i = 0; i < 20; i++) for (const n of list) if (!n.req.length || n.req.some(r => got.has(r))) got.add(n.id); assert.equal(got.size, list.length); for (const n of list) for (const r of n.req) assert.ok(list.some(x => x.id === r), n.id + ' braucht ' + r); }
 });
