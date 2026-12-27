@@ -3,7 +3,7 @@ import { D, ladd, fmt, fmtL } from './num.js';
 import { apply, parse, value } from './data/effects.js';
 import * as DP from './data/departments.js';
 import { UPGRADES, COMBOS, CHAINS, MACHINES, M_VAL, RECIPES, ABILITIES, WEATHER, LAWS } from './data/upgrades.js';
-import { RESEARCH, R_NODES, researchCost, REBIRTH_TREE, PRESTIGE_TREE, ASC_TREE, RETIRED } from './data/trees.js';
+import { RESEARCH, R_NODES, researchCost, REBIRTH_TREE, prestigeRow, ASC_TREE, RETIRED } from './data/trees.js';
 import { universe, UM_COST, UM_BASE, UM_GROW, techCost } from './data/universes.js';
 import { RELICS, RARITIES, BY_RARITY, SET_FX, CHESTS } from './data/relics.js';
 import { ACHS } from './data/goals.js';
@@ -18,8 +18,8 @@ export function fresh() {
     v: VERSION, t: 0, last: Date.now(), born: Date.now(),
     res: arr(27, Z), tot: arr(27, Z), own: arr(27, () => [0, 0, 0, 0, 0]), unl: arr(27, i => (i === 1 ? 1 : 0)),
     mgr: arr(27, () => null), du: arr(27, () => [0, 0, 0]), evo: arr(27, () => ({ p: 0, s: 0 })),
-    up: {}, rs: {}, rt: {}, pt: {}, at: {}, rel: {}, dr: [0, 0, 0], pity: 0,
-    rb: 0, rbt: 0, pr: 0, pp: Z(), asc: 0, ap: 0, u: 1,
+    up: {}, rs: {}, rt: {}, at: {}, rel: {}, dr: [0, 0, 0], pity: 0,
+    rb: 0, rbt: 0, pr: 0, asc: 0, ap: 0, u: 1,
     uc: {}, ut: {}, um: {}, tech: {}, mech: {}, ch: { done: {}, act: null },
     mc: arr(10, () => ({})), mb: arr(10, () => 0), rc: {}, cb: {}, chn: arr(12, () => ({ on: 0, b: 0, p: 0 })),
     auto: {}, msn: { n: 0 }, ach: {}, sec: {}, ab: {}, buffs: [],
@@ -33,7 +33,7 @@ export let S = fresh();
 export const setState = s => { S = s;
   // Ältere Stände: entfernte Knoten erstatten, Seelenfunken (frühere Währung des Baums) eins zu eins in Wiedergeburten tauschen
   const back = t => { let x = Z(); for (const id in RETIRED[t]) if (S[t][id]) { const [c, f] = RETIRED[t][id]; for (let i = 0; i < S[t][id]; i++) x = x.add(D.of(Math.ceil(c * f ** i))); delete S[t][id]; } return x; };
-  let sp = back('rt'); S.pp = S.pp.add(back('pt'));
+  let sp = back('rt'); delete S.pt; delete S.pp; // Prestigebaum und -punkte: ersetzt durch die Prestige-Liste
   if (S.rt.r11 > 1) { for (let i = 1; i < S.rt.r11; i++) sp = sp.add(D.of(Math.ceil(15 * 1.7 ** i))); S.rt.r11 = 1; }
   if (S.seeds !== undefined) { sp = sp.add(D.of(S.seeds)); delete S.seeds; }
   S.rbt = Math.max(S.rbt, S.rb, S.rbs); if (!sp.zero) S.rb = Math.min(1e300, S.rb + Math.floor(sp.num()));
@@ -53,6 +53,7 @@ export const g = t => B[t] || 0;
 const has = t => g(t) > 0;
 export const rule = () => (S.ch.act ? universe(S.ch.act.u).challenges[S.ch.act.i][2] : {});
 const PR_TAB = [0, L2, Math.log10(15), 2, Math.log10(15000), 6, 9];
+export { prestigeRow };
 export const prBase = n => (n <= 6 ? PR_TAB[n] : 9 + (n - 6) * 3.5 + (n - 6) ** 2 * .5);
 export const prestigeLog = (n, b = B) => (n ? prBase(n) * (1 + (b.prx || 0) + .1 * S.asc) + (b.prm || 0) : 0);
 export const rbShare = (b = B) => 0.01 * 10 ** (b.rbp || 0) * (1 + S.asc); // Urenergie-Bonus je Wiedergeburt
@@ -70,7 +71,7 @@ function buildStatic() {
   add('Forschung', b => { for (const id in S.rs) apply(b, R_NODES[id].fx, S.rs[id]); });
   if (!R.noRelic) add('Relikte', b => { for (const id in S.rel) apply(b, RELICS[id].fx, S.rel[id]); for (let r = 0; r < 13; r++) if (setDone(r)) apply(b, SET_FX[r], 1); });
   add('Wiedergeburtsbaum', b => { for (const n of REBIRTH_TREE) apply(b, n.fx, S.rt[n.id]); });
-  add('Prestigebaum', b => { for (const n of PRESTIGE_TREE) apply(b, n.fx, S.pt[n.id]); });
+  add('Prestige-Liste', b => { for (let n = 1; n <= S.pr; n++) apply(b, prestigeRow(n).fx, 1); });
   add('Aufstiegsbaum', b => { for (const n of ASC_TREE) apply(b, n.fx, S.at[n.id]); });
   add('Erfolge', b => { const n = Object.keys(S.ach).length; b.all = Math.log10(1 + .04 * n); b.res = Math.log10(1 + .005 * n); });
   add('Frühere Missionen', b => { b.all = Math.log10(1 + .02 * S.msn.n); });
@@ -104,7 +105,7 @@ export const DAMP = { tE: 2, aE: .67, tR: 1, aR: .62 };
 const damp = (x, t, a) => (x > t ? t * (x / t) ** a : x);
 export let dampL = 0;
 const M_SCALE = { luck: .12, off: .12, res: .4, d7: .6, d8: .6, d16: .6 };
-const FULL = ['Naturgesetz', 'Gesetzbuch', 'Universen', 'Herausforderungen', 'Wiedergeburtsbaum', 'Prestigebaum', 'Aufstiegsbaum'];
+const FULL = ['Naturgesetz', 'Gesetzbuch', 'Universen', 'Herausforderungen', 'Wiedergeburtsbaum', 'Prestige-Liste', 'Aufstiegsbaum'];
 let dyn = [], UNI = 0;
 export function recalc() {
   if (isDirty) buildStatic();
@@ -288,7 +289,7 @@ export function buyRs(id) {
 }
 
 // ───────── Fertigkeitsbäume
-export const TREES = { rt: [REBIRTH_TREE, 'rb'], pt: [PRESTIGE_TREE, 'pp'], at: [ASC_TREE, 'ap'] };
+export const TREES = { rt: [REBIRTH_TREE, 'rb'], at: [ASC_TREE, 'ap'] };
 export function nodeState(tree, n) {
   const l = S[tree][n.id] || 0, open = !n.req.length || n.req.some(r => S[tree][r]), full = n.max && l >= n.max;
   const cost = Math.ceil(n.cost * n.inc ** l), have = S[TREES[tree][1]];
@@ -297,7 +298,7 @@ export function nodeState(tree, n) {
 export function buyNode(tree, id) {
   const [list, cur] = TREES[tree], n = list.find(x => x.id === id), s = nodeState(tree, n);
   if (!s.ok) return false;
-  S[cur] = tree === 'pt' ? S[cur].sub(D.of(s.cost)) : Math.max(0, S[cur] - s.cost); // im Wiedergeburtsbaum schwindet damit auch der Bonus
+  S[cur] = Math.max(0, S[cur] - s.cost); // im Wiedergeburtsbaum schwindet damit auch der Bonus
   S[tree][id] = s.l + 1; dirty();
   return true;
 }
@@ -483,7 +484,7 @@ export function stopCh() { if (!S.ch.act) return; S.ch.act = null; resetRun(); d
 const SH = [[.1, '10 %'], [.25, '25 %'], [.5, '50 %'], [1, '100 %']];
 export const AUTOS = [
   { id: 'click', name: 'Auto-Klicker', text: 'Klickt selbstständig auf den Kern', c: 1, cfg: 'Klicks pro Sekunde', opts: [[2, '2'], [5, '5'], [10, '10'], [20, '20']] },
-  { id: 'up', name: 'Auto-Upgrades', text: 'Kauft allgemeine Upgrades', c: 2, cfg: 'Budget', opts: SH },
+  { id: 'up', name: 'Auto-Upgrades', text: 'Kauft allgemeine Upgrades', free: true, cfg: 'Budget', opts: SH },
   { id: 'du', name: 'Auto-Ausbau', text: 'Kauft Abteilungs-Upgrades und Evolutionen', c: 2.7, cfg: 'Budget', opts: SH },
   { id: 'mgr', name: 'Personalbüro', text: 'Stellt Manager ein und befördert sie', c: 3, cfg: 'Budget', opts: SH },
   { id: 'chain', name: 'Kettensteuerung', text: 'Produktionsketten laufen auch offline', c: 2.3 },
@@ -495,16 +496,19 @@ export const AUTOS = [
   { id: 'ab', name: 'Reflexsteuerung', text: 'Setzt bereite Fähigkeiten ein', c: 5.4 },
   { id: 'rb', name: 'Auto-Wiedergeburt', text: 'Vollzieht Wiedergeburten ab der eingestellten Mindestzahl', c: 3, flag: 'autorb', cfg: 'Mindestens', opts: [[1, '1'], [5, '5'], [25, '25'], [100, '100'], [500, '500'], [2500, '2.500'], [1e5, '100.000'], [1e7, '10 Mio'], [1e10, '10 Mrd'], [1e15, '1 Brd']] },
   { id: 'pr', name: 'Auto-Prestige', text: 'Vollzieht Prestige nach Mindestdauer des Durchlaufs', c: 4, flag: 'autopr', cfg: 'Frühestens nach', opts: [[60, '1 Min'], [600, '10 Min'], [3600, '1 Std'], [14400, '4 Std']] },
-  ...DEPTS.map(d => ({ id: 'b' + d.id, dept: d.id, name: `Einkauf ${d.name}`, text: 'Kauft Anlagen dieser Abteilung', c: 1 + d.id * .17, cfg: 'Budget', opts: SH })),
+  ...DEPTS.map(d => ({ id: 'b' + d.id, dept: d.id, name: `Einkauf ${d.name}`, text: 'Kauft Anlagen dieser Abteilung', ...(d.id === 1 ? { free: true } : { c: 1 + d.id * .17 }), cfg: 'Budget', opts: SH })),
 ];
 export const AUTO = Object.fromEntries(AUTOS.map(a => [a.id, a]));
-export const autoVisible = a => (a.flag ? has(a.flag) : a.dept ? !!S.unl[a.dept] : !a.need || condOk(a.need));
+// free: kostenlos ab der ersten Wiedergeburt, übersteht jeden Reset
+export const autoFree = a => a.free || !!a.flag; // Auto-Wiedergeburt und Auto-Prestige kommen aus Baum oder Liste
+export const autoVisible = a => (a.free ? S.ct.rb > 0 : a.flag ? has(a.flag) : a.dept ? !!S.unl[a.dept] : !a.need || condOk(a.need));
+export const autoCan = a => !S.auto[a.id] && autoVisible(a) && (autoFree(a) || S.res[8].log10() >= a.c);
 export const autoOn = id => S.auto[id]?.on === 1;
 export const autoCfg = id => { const a = AUTO[id]; return a.opts ? a.opts[S.auto[id]?.cfg ?? (a.opts === SH ? 2 : 0)][0] : 1; };
 export function unlockAuto(id) {
   const a = AUTO[id];
-  if (S.auto[id] || !autoVisible(a) || S.res[8].log10() < a.c) return false;
-  pay(8, D.log(a.c)); S.auto[id] = { on: 1, cfg: a.opts === SH ? 2 : 0 };
+  if (!autoCan(a)) return false;
+  if (!autoFree(a)) pay(8, D.log(a.c)); S.auto[id] = { on: 1, cfg: a.opts === SH ? 2 : 0 };
   return true;
 }
 let autoT = 0;
@@ -594,27 +598,26 @@ export function rebirth(auto = false) {
   return true;
 }
 // Anforderungen (log10 Urenergie), mit tests/sim.js kalibriert
-const PR_REQ = [[22, 95, 140, 168, 192, 212, 232], [240, 280, 295, 306, 317, 328, 339, 350], [320, 385, 400, 411, 422, 433, 444, 455, 468]];
+const PR_REQ = [[22, 115, 165, 195, 222, 245, 268], [245, 300, 318, 332, 346, 360, 374, 390], [330, 410, 428, 442, 456, 470, 484, 500, 520]];
 // Kosmische Geduld: Anforderungen sinken mit der Zeit im aktuellen Prestige-Durchlauf, damit niemand feststeckt
 export const patience = () => 1 - Math.min(.3, Math.max(0, S.prT / 3600 - 2) * .015);
 const reqBase = n => {
   const t = PR_REQ[S.asc];
   if (t) return n < t.length ? t[n] : t[t.length - 1] + (n - t.length + 1) * 9;
   const u = S.u, a = S.asc - 3 * (u - 1);
-  return 325 + 105 * u + 3 * u * u + 22 * Math.max(0, u - 4) + (12 + u) * a + (n ? 62 + 3 * u + n * (6.5 + .4 * u) : 0);
+  return 325 + 105 * u + 3 * u * u + 22 * Math.max(0, u - 4) + (12 + u) * a + (n ? 80 + 4 * u + n * (9 + .5 * u) : 0);
 };
 export const prReq = (n = S.pr) => reqBase(n) * patience();
 export const rbEver = () => Math.max(S.rb, S.rbt); // in diesem Prestige erhalten, auch schon ausgegebene
 export const prNeedRb = () => 10 * (S.pr + 1);
 export const CAL = { free: false }; // nur für die Kalibrierung im Simulator
 export const canPrestige = () => !S.ch.act && (CAL.free || L() >= prReq()) && rbEver() >= prNeedRb();
-export const ppGain = () => D.of(Math.floor((3 + 2 * S.pr + Math.max(0, L() - prReq()) / 12) * 10 ** g('pp')));
 function resetPrestige() {
   const k = { m: has('keepmgr'), a: has('keepauto'), r: has('keeprs'), u: has('keepunl'), c: has('keepmc') };
   S.rb = S.rbs = S.rbt = 0; S.rbf = 0; S.rt = {}; S.up = {}; dirty();
   for (const d of [7, 8, 15, 16]) S.res[d] = Z();
   if (!k.m) S.mgr = arr(27, () => null);
-  if (!k.a) S.auto = {};
+  if (!k.a) S.auto = Object.fromEntries(Object.entries(S.auto).filter(([id]) => AUTO[id] && autoFree(AUTO[id])));
   if (!k.r) S.rs = {};
   if (!k.u) S.unl = arr(27, i => (i === 1 ? 1 : 0));
   if (!k.c) { S.mc = arr(10, () => ({})); S.rc = {}; } S.mb = arr(10, () => 0);
@@ -631,10 +634,10 @@ const settle = () => { offerLaws(); dirty(); recalc(); resetRun(); dirty(); reca
 export function prestige() {
   if (!canPrestige()) return false;
   emit('before', 'prestige');
-  const p = ppGain();
-  S.pr++; S.ct.pr++; S.pp = S.pp.add(p); resetPrestige(); settle();
+  S.pr++; S.ct.pr++; dirty(); recalc(); // die neue Zeile der Liste gilt schon für dieses Prestige
+  resetPrestige(); settle();
   if (S.ct.pr >= 1) unique(0); if (S.ct.pr >= 6) unique(1);
-  emit('prestige', { n: S.pr, p });
+  emit('prestige', { n: S.pr });
   return true;
 }
 export const ascIn = () => S.asc - 3 * (S.u - 1);
@@ -646,7 +649,7 @@ export function ascend() {
   if (!canAscend()) return false;
   emit('before', 'ascend');
   const p = apGain();
-  resetPrestige(); S.asc++; S.ap += p; S.pr = 0; S.pp = Z(); S.pt = {}; S.mb = arr(10, () => 0);
+  resetPrestige(); S.asc++; S.ap += p; S.pr = 0; S.mb = arr(10, () => 0);
   unique(2);
   const known = Object.keys(S.sec); if (known.length) giveRelic(BY_RARITY[11][known[S.asc % known.length]].id);
   const next = S.asc >= 3 * S.u;

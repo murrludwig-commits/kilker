@@ -40,17 +40,17 @@ test('Wiedergeburt: +1 % und richtige Behalte-Regeln', () => {
 });
 test('Prestige: Belohnungsstufen und vollständiger Reset', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(n => Math.round(10 ** G.prBase(n))), [2, 15, 100, 15000, 1e6, 1e9]);
-  const s = reset(s => { give(s, 1, 23); s.rb = 12; s.rt = { r0: 2 }; s.rs.e1 = 1; s.mgr[1] = { l: 1, s: 0 }; s.rel[0] = 4; s.unl[2] = 1; s.auto.up = { on: 1, cfg: 0 }; });
+  const s = reset(s => { give(s, 1, 23); s.rb = 12; s.rt = { r0: 2 }; s.rs.e1 = 1; s.mgr[1] = { l: 1, s: 0 }; s.own[1][0] = 9; s.rel[0] = 4; s.unl[2] = 1; s.auto.up = { on: 1, cfg: 0 }; });
   assert.ok(G.canPrestige()); assert.ok(G.prestige());
-  assert.equal(s.pr, 1); assert.equal(s.rb, 0); assert.deepEqual([s.rt, s.rs, s.auto], [{}, {}, {}]); assert.equal(s.mgr[1], null); assert.equal(s.unl[2], 0); assert.equal(s.rel[0], 4); assert.ok(!s.pp.zero);
-  s.pt = { p0: 1 }; give(s, 1, 14); G.dirty(); G.recalc(); G.rebirth(); assert.equal(s.pt.p0, 1, 'Prestigebaum übersteht Wiedergeburt');
-  give(s, 1, 95); s.rb = 50; assert.ok(G.prestige()); assert.equal(s.pt.p0, 1, 'Prestigebaum übersteht Prestige');
+  assert.equal(s.pr, 1); assert.equal(s.rb, 0); assert.deepEqual([s.rt, s.rs, s.auto], [{}, {}, { up: { on: 1, cfg: 0 } }]); assert.ok(s.mgr[1], 'Zeile 1: Manager bleiben'); assert.equal(s.offer.length, 3); assert.ok(G.L() < 23 && s.own[1].every(x => !x), 'Urenergie und Anlagen zurückgesetzt'); assert.equal(s.unl[2], 0); assert.equal(s.rel[0], 4);
+  give(s, 1, 14); G.dirty(); G.recalc(); G.rebirth(); assert.equal(G.g('keepmgr'), 1, 'Prestige-Liste übersteht Wiedergeburt');
+  give(s, 1, 120); s.rb = 50; assert.ok(G.prestige()); assert.ok(G.g('autorb') > 0 && G.g('keepmgr') > 0, 'Prestige-Liste übersteht Prestige und wächst');
 });
 test('genau drei Aufstiege je Universum, dann das nächste', () => {
   const s = reset();
   for (let i = 1; i <= 7; i++) {
-    s.pr = 40; s.pt = { p0: 1 }; s.at = { a0: 1 }; give(s, 1, 5000); s.uc[1] = D.of(77); assert.ok(G.ascend(), 'Aufstieg ' + i);
-    assert.equal(s.asc, i); assert.equal(s.u, 1 + Math.floor(i / 3)); assert.equal(s.pr, 0); assert.deepEqual(s.pt, {}); assert.equal(s.at.a0, 1); assert.equal(s.uc[1].num(), 77);
+    s.pr = 40; s.at = { a0: 1 }; give(s, 1, 5000); s.uc[1] = D.of(77); assert.ok(G.ascend(), 'Aufstieg ' + i);
+    assert.equal(s.asc, i); assert.equal(s.u, 1 + Math.floor(i / 3)); assert.equal(s.pr, 0); assert.equal(G.g('keepmgr') > 0, false, 'Liste beginnt nach dem Aufstieg von vorn'); assert.equal(s.at.a0, 1); assert.equal(s.uc[1].num(), 77);
   }
   assert.ok(G.ascLog(2, {}) > G.ascLog(1, {}));
   for (let u = 1; u < 60; u++) assert.equal(universe(u).techs.length, 6);
@@ -63,7 +63,7 @@ test('Relikte: Anzahl, Höchstmengen, Duplikate erhöhen den Bonus', () => {
   const r = RELICS.find(x => x.t === 'all'); reset(s => { s.rel[r.id] = 1; }); const a = G.g('all'); reset(s => { s.rel[r.id] = 5; }); assert.ok(G.g('all') > a);
 });
 test('Automatisierung einzeln freischalten und einstellen', () => {
-  const s = reset(s => { s.unl[8] = 1; give(s, 8, 3); give(s, 1, 10); });
+  const s = reset(s => { s.unl[8] = 1; s.ct.rb = 1; give(s, 8, 3); give(s, 1, 10); });
   G.runAutos(); assert.equal(s.own[1][0], 0); assert.ok(G.unlockAuto('b1')); assert.ok(!G.unlockAuto('b1')); G.runAutos(); assert.ok(s.own[1][0] > 0);
   s.auto.b1.on = 0; const n = s.own[1][0]; give(s, 1, 20); G.runAutos(); assert.equal(s.own[1][0], n);
 });
@@ -106,8 +106,8 @@ test('Wiedergeburten: Kontostand geteilt durch Preis, ohne Obergrenze', () => {
   reset(s => give(s, 1, 10)); assert.equal(G.rbGain(), 1e5); G.S.res[1] = D.log(6); assert.equal(G.rbGain(), 10, 'ausgegebene Energie zählt nicht');
   reset(s => { s.res[1] = D.log(12); }); assert.equal(G.rbGain(), 0, 'Startenergie zählt nicht');
   reset(s => { give(s, 1, 5); s.rt = { r0: 1, x2: 1 }; }); assert.equal(G.rbGain(), 2);
-  reset(s => { give(s, 1, 5 + l(3)); s.rt = { x2: 1, x5: 1, x10: 1, x100: 1 }; s.pt = { y2: 1, y5: 1, y10: 1, y100: 1 }; }); assert.equal(G.rbPaid(), 3); assert.equal(G.rbGain(), 3e8, 'alle Vervielfacher zusammen');
-  const o = reset(s => { s.rt = { r2: 2 }; s.pt = { p19: 1 }; }); assert.equal(o.rb, 9); assert.equal(o.pp.num(), 20); assert.deepEqual([o.rt, o.pt], [{}, {}], 'alte Knoten erstattet');
+  reset(s => { give(s, 1, 5 + l(3)); s.rt = { x2: 1, x5: 1, x10: 1, x100: 1 }; s.pr = 3; }); assert.equal(G.rbPaid(), 3); assert.equal(G.rbGain(), 3e6, 'alle Vervielfacher zusammen');
+  const o = reset(s => { s.rt = { r2: 2 }; s.pt = { p19: 1 }; s.pp = D.of(5); s.pr = 1; }); assert.equal(o.rb, 9); assert.deepEqual(o.rt, {}, 'alte Knoten erstattet'); assert.ok(!('pt' in o) && !('pp' in o) && G.g('keepmgr') > 0, 'Prestigebaum durch Liste ersetzt');
   reset(s => { give(s, 1, 1e5); s.rb = 1e150; }); assert.ok(Number.isFinite(G.rbGain()) && Number.isFinite(G.rbPrice()));
 });
 test('Seelenstrom schreibt 10 % pro Sekunde ohne Reset gut, auch offline', () => {
@@ -130,9 +130,11 @@ test('Wiedergeburtsbaum kostet aktive Wiedergeburten samt Bonus', () => {
   s.rb = 24; assert.ok(!G.buyNode('rt', 'x2')); s.rb = 25; assert.ok(G.buyNode('rt', 'x2')); assert.equal(s.rb, 0); assert.ok(G.rbEver() >= 100, 'zählt für Prestige weiter');
   const old = G.fresh(); old.rb = 10; old.seeds = '40'; G.setState(old); assert.equal(G.S.rb, 50, 'alte Seelenfunken getauscht'); assert.ok(!('seeds' in G.S));
 });
-test('Prestigebaum kostet Prestigepunkte, Prestiges und Multiplikator bleiben', () => {
-  const s = reset(s => { s.pr = 4; s.ct.pr = 4; s.pp = D.of(10); }), m = G.prestigeLog(s.pr);
-  assert.ok(G.buyNode('pt', 'p0')); assert.equal(s.pp.num(), 9); assert.equal(s.pr, 4); assert.equal(G.prestigeLog(s.pr), m);
+test('Prestige-Liste: jede Zeile anders, Auto-Wiedergeburt kommt mit Prestige 2', () => {
+  for (let n = 1; n <= 60; n++) { const r = G.prestigeRow(n), q = G.prestigeRow(n + 1); assert.ok(r.name && r.fx !== q.fx && r.name !== q.name); assert.ok(G.prBase(n + 1) > G.prBase(n)); }
+  reset(s => { s.pr = 1; s.ct.rb = 1; }); assert.ok(!G.unlockAuto('rb'));
+  const s = reset(s => { s.pr = 2; s.ct.rb = 1; }); assert.ok(G.unlockAuto('rb')); give(s, 1, 9); G.runAutos(); assert.ok(s.rb >= 1e4 && s.res[1].log10() < 9, 'läuft von selbst');
+  reset(s => { s.pr = 60; }); assert.ok(Number.isFinite(G.prodE) || G.prodE === -Infinity);
 });
 test('Alte Stände mit Missionen: Bonus und Erfolge bleiben, die Missionen verschwinden', () => {
   const s = reset(s => { s.msn = { n: 40, next: 43, slots: [{ i: 40, kind: 'buy', goal: 5, base: 0 }] }; s.ach = { msn0: 1, msn1: 1, buy0: 1 }; });
@@ -143,4 +145,10 @@ test('Eine Wiedergeburt kostet immer 100.000, egal wie viele man schon hat', () 
   const s = reset(s => { s.rb = s.rbs = s.rbt = 5e8; s.ct.rb = 5e8; give(s, 1, Math.log10(164e9)); });
   assert.equal(G.rbPrice(), 5); assert.equal(G.rbGain(), 1640000);
   G.S.res[1] = G.S.tot[1] = D.log(30); assert.ok(Math.abs(Math.log10(G.rbGain()) - 25) < 1e-6, 'auch große Mengen genau Kontostand durch Preis');
+});
+test('Anlagen und Upgrades kaufen sich ab der ersten Wiedergeburt kostenlos von selbst', () => {
+  let s = reset(s => give(s, 1, 6)); assert.ok(!G.unlockAuto('b1') && !G.unlockAuto('up')); G.runAutos(); assert.equal(s.own[1][0], 0);
+  G.rebirth(); s = G.S; assert.ok(s.res[8].zero && G.unlockAuto('b1') && G.unlockAuto('up') && !G.unlockAuto('click')); give(s, 1, 8); s.best = 8; G.recalc();
+  const u = s.ct.up; G.runAutos(); assert.ok(s.own[1][0] > 0 && s.ct.up > u);
+  give(s, 1, 23); s.rb = s.rbt = 50; s.auto.click = { on: 1, cfg: 0 }; s.auto.up.cfg = 1; assert.ok(G.prestige()); assert.deepEqual(G.S.auto, { b1: { on: 1, cfg: 2 }, up: { on: 1, cfg: 1 } });
 });

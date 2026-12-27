@@ -21,7 +21,7 @@ while (G.S.t < H * 3600) {
   G.runAutos(false, true);
   for (const c of CHAINS) if (G.chainOpen(c)) G.S.chn[c.id].on = 1;
   if (G.comet && Math.random() < .3) G.catchComet();
-  for (const tr of ['rt', 'pt', 'at']) for (const n of G.TREES[tr][0]) while ((tr !== 'rt' || G.nodeState(tr, n).cost <= G.S.rb * .5) && G.buyNode(tr, n.id));
+  for (const tr of ['rt', 'at']) for (const n of G.TREES[tr][0]) while ((tr !== 'rt' || G.nodeState(tr, n).cost <= G.S.rb * .5) && G.buyNode(tr, n.id));
   if (G.uniOpen()) for (let u = 1; u <= G.S.u; u++) { for (let i = 5; i >= 0; i--) G.buyTech(u, i); for (let i = 3; i >= 0; i--) G.buyUm(u, i, 'max'); }
   if (process.env.CAL) { // Zielzeiten je Prestige in Stunden: erstes Universum, danach
     G.CAL.free = true; peak = Math.max(peak, G.L());

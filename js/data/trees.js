@@ -25,23 +25,32 @@ export const REBIRTH_TREE = [
   N('r27', 'Seele des Kosmos', 'all*4 rbn+0.05', 1e12, 0, 3, 7, ['r24', 'r25', 'x100'], 8),
   N('r28', 'Vollendete Seele', 'all*10 rbn*5', 1e15, 5, 3, 8, ['r27'], 1000),
 ];
-export const PRESTIGE_TREE = [
-  N('p0', 'Prestigekern', 'all*10 res*2', 1, 3, 3, 0),
-  N('p1', 'Treue Belegschaft', 'keepmgr=1', 2, 1, .5, 1, ['p0']), N('p2', 'Schnelle Seelen', 'rbn*2', 2, 5, 3, 1, ['p0']), N('p3', 'Forschergeist', 'd15*10', 2, 4, 5.5, 1, ['p0']),
-  N('p4', 'Offene Türen', 'keepunl=1', 4, 1, 0, 2, ['p1']), N('p5', 'Maschinengedächtnis', 'keepauto=1', 4, 1, 1.5, 2, ['p1']), N('p6', 'Seelenverbund', 'rbc*5 rbp*2', 4, 5, 3, 2, ['p2']), N('y2', 'Doppeltes Erwachen', 'rbn*2', 4, 1, 4.5, 2, ['p3']), N('p8', 'Ewiges Wissen', 'keeprs=1', 14, 1, 6, 2, ['p3']),
-  N('p9', 'Startkapital', 'start=6', 5, 5, 0, 3, ['p4']), N('p10', 'Werkschutz', 'keepmc=1', 8, 1, 1.5, 3, ['p5']), N('p11', 'Glanz', 'prm*4', 6, 6, 3, 3, ['p6']), N('y5', 'Chor der Seelen', 'rbn*5', 15, 1, 4.5, 3, ['y2']), N('p13', 'Laborstadt', 'rcost*20', 8, 5, 6, 3, ['p8']),
-  N('p14', 'Energieozean', 'all*100', 10, 5, 0, 4, ['p9']), N('p15', 'Fusionsmeister', 'fus*2', 12, 5, 1.5, 4, ['p10']), N('p16', 'Höherer Exponent', 'prx=0.03', 15, 5, 3, 4, ['p11'], 1.8), N('p17', 'Weltensaat', 'uni+0.5', 12, 6, 4.5, 4, ['y5']), N('p18', 'Zeitherrschaft', 'speed*1.1', 14, 5, 6, 4, ['p13']),
-  N('y10', 'Seelenmeer', 'rbn*10', 50, 1, .7, 5, ['p14', 'p15']), N('p20', 'Auto-Prestige', 'autopr=1', 40, 1, 3, 5, ['p16']), N('p21', 'Ewige Ernte', 'off*1.5 offh=24', 20, 4, 5.3, 5, ['p17', 'p18']),
-  N('p22', 'Kernregen', 'pp+0.25', 25, 6, 2, 6, ['y10', 'p20']), N('y100', 'Ewige Wiederkehr', 'rbn*100', 150, 1, 4, 6, ['p20', 'p21']),
-  N('p24', 'Krone des Prestige', 'all*1000', 60, 0, 3, 7, ['p22', 'y100'], 1.5),
+// Prestige-Liste: Jedes Prestige schaltet von selbst seine Zeile frei, alle Zeilen wirken zusammen bis zum Aufstieg
+const PR_LIST = [
+  ['Erster Sprung', 'rbn*2 all*10 keepmgr=1'],
+  ['Selbstläufer', 'autorb=1 rbn*5 keepunl=1'],
+  ['Strom der Seelen', 'rbpas=0.1 rbn*10 keepauto=1'],
+  ['Ewiges Wissen', 'keeprs=1 rbn*20 all*100 start=6'],
+  ['Eiserne Werkstatt', 'keepmc=1 rbn*50 fus*3 speed*1.2'],
+  ['Prestige von selbst', 'autopr=1 rbn*100 all*10000'],
+  ['Reißender Strom', 'rbpas=0.15 rbn*200 prx=0.05'],
+  ['Weltensaat', 'uni*5 rbn*500 all*1000000'],
+  ['Zeitherrschaft', 'speed*1.5 off*3 offh=48 rbn*1000'],
+  ['Krone des Prestige', 'prm*1000000 rbn*10000 start=12'],
 ];
+const PR_MORE = [ // danach endlos im Wechsel, jede Runde stärker
+  ['Seelenmeer', k => `rbn*1e${k + 3} rbp*${k + 2}`], ['Energieozean', k => `all*1e${3 * k + 6} start=3`], ['Glanz', k => `prm*1e${2 * k + 4} prx=0.02`],
+  ['Fusionsmeister', k => `fus*${k + 2} all*1e${2 * k + 5}`], ['Sternenernte', k => `uni*${k + 2} luck*1.5 rbn*1e${k + 3}`],
+];
+const prCache = [];
+export const prestigeRow = n => (prCache[n] ??= n <= PR_LIST.length ? { n, name: PR_LIST[n - 1][0], fx: PR_LIST[n - 1][1] } : (() => { const i = n - PR_LIST.length - 1, k = Math.floor(i / 5) + 1, [name, f] = PR_MORE[i % 5]; return { n, name: `${name} ${k}`, fx: f(k) }; })());
 export const ASC_TREE = [
   N('a0', 'Höhere Sicht', 'all*1000', 1, 0, 3, 0, [], 1.5),
-  N('a1', 'Reiner Geist', 'pp+0.5', 1, 5, 1, 1, ['a0']), N('a2', 'Sternengedächtnis', 'keepmgr=1 keepauto=1', 2, 1, 3, 1, ['a0']), N('a3', 'Weltenwanderer', 'uni*2', 1, 5, 5, 1, ['a0']),
+  N('a1', 'Reiner Geist', 'prm*1000', 1, 5, 1, 1, ['a0']), N('a2', 'Sternengedächtnis', 'keepmgr=1 keepauto=1', 2, 1, 3, 1, ['a0']), N('a3', 'Weltenwanderer', 'uni*2', 1, 5, 5, 1, ['a0']),
   N('a4', 'Vielfache Seelen', 'rbp*3 rbc*10', 2, 5, .5, 2, ['a1']), N('a5', 'Offenes Archiv', 'keeprs=1 keepunl=1', 3, 1, 3, 2, ['a2']), N('a6', 'Sternenglück', 'luck*1.5', 2, 5, 5.5, 2, ['a3']),
   N('a7', 'Zeitlos', 'speed*1.15', 3, 5, 1, 3, ['a4', 'a5']), N('a8', 'Prestigestrom', 'prx=0.02', 3, 5, 5, 3, ['a5', 'a6']),
   N('a9', 'Schöpfer', 'ascm*100', 5, 0, 3, 4, ['a7', 'a8'], 1.5),
 ];
 
 // Entfernte Knoten: [Kosten, Kostenfaktor], beim Laden älterer Stände werden sie erstattet
-export const RETIRED = { rt: { r2: [3, 1.8], r12: [10, 1.6], r21: [60, 1.8], r26: [90, 1.6] }, pt: { p7: [4, 1.6], p12: [8, 1.6], p19: [20, 1.6], p23: [25, 1.6] } };
+export const RETIRED = { rt: { r2: [3, 1.8], r12: [10, 1.6], r21: [60, 1.8], r26: [90, 1.6] } };
