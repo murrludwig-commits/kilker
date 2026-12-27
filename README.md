@@ -27,7 +27,7 @@ NODE_PATH=$(npm root -g) node tests/browser.cjs   # Bedienung im Browser, benöt
 | `js/extras.js` | Zusatzsysteme (Bank, Riesen, Haustier, Expeditionen, Prüfungen …), hängen sich über `X` in die Engine ein |
 | `js/save.js` | Autospeichern, Backups, Export, Cloud |
 | `js/data/` | Inhalte: Bereiche, Skilltree, Bäume, Relikte, Universen, Ziele |
-| `js/ui/` | Seiten (`pages.js`, `pages2.js`), Bilder (`scenes.js`), Shader-Kern (`gl.js`, 2D-Ersatz in `cosmos.js`), Effekte (`fx.js`) |
+| `js/ui/` | Seiten (`pages.js`, `pages2.js`), Bilder (`scenes.js`), Fragezeichen an Zahlen (`explain.js`), Shader-Kern (`gl.js`, 2D-Ersatz in `cosmos.js`), Effekte (`fx.js`) |
 
 Neue Inhalte brauchen meist nur eine Zeile in `js/data/`. Boni nutzen eine kleine Effektsprache: `all*1.5` (×1,5 je Stufe), `res+0.1` (+10 % je Stufe), `crit=0.01` (addiert je Stufe). Alle Typen stehen in `js/data/effects.js`. Nach größeren Änderungen zeigt `npm run sim`, ob das Tempo noch stimmt. Neue Relikte nur am Ende ihrer Seltenheitsliste zu ergänzen genügt nicht: Die Nummern folgen der Reihenfolge und stehen in Spielständen, ein Einschub braucht also eine Umrechnung in `revive`.
 

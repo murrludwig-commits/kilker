@@ -61,7 +61,7 @@ export const ladd = (a, b) => {
   return b === -Infinity || a - b > 17 ? a : a + Math.log10(1 + 10 ** (b - a));
 };
 
-const SUF = ['', 'Tsd', 'Mio', 'Mrd', 'Bio', 'Brd', 'Trio', 'Trd', 'Qua', 'Qrd', 'Qui', 'Qird', 'Sext', 'Sxrd', 'Sep', 'Sprd', 'Okt', 'Okrd', 'Non', 'Nord', 'Dez', 'Dzrd'];
+export const SUF = ['', 'Tsd', 'Mio', 'Mrd', 'Bio', 'Brd', 'Trio', 'Trd', 'Qua', 'Qrd', 'Qui', 'Qird', 'Sext', 'Sxrd', 'Sep', 'Sprd', 'Okt', 'Okrd', 'Non', 'Nord', 'Dez', 'Dzrd'];
 export const fmtCfg = { mode: 'suffix' };
 const de = (x, p) => x.toFixed(p).replace('.', ',');
 const group = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');

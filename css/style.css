@@ -264,3 +264,10 @@ dialog[open]{animation:card .28s cubic-bezier(.2,1.2,.4,1)}
 #fx .skip{position:absolute;right:18px;bottom:calc(18px + var(--sb));z-index:2}
 @media(max-width:659px){.how{grid-template-columns:1fr}#petc{width:64px;height:64px}#nav button span{font-size:13.5px!important}#nav .ico{width:21px;height:21px}.how li{padding:7px 10px}}
 @media(prefers-reduced-motion:reduce){.sorb,.petbig,#petc,.boss svg,.weak{animation:none}}
+
+/* Fragezeichen an Zahlen */
+.qz{display:inline-grid;place-items:center;flex:none;width:17px;height:17px;margin-inline-start:5px;border-radius:50%;background:color-mix(in srgb,var(--a) 26%,var(--bg));color:var(--a);font:700 12px/1 "Saira",sans-serif;font-style:normal;text-shadow:none;vertical-align:middle;cursor:help;position:relative;touch-action:manipulation;letter-spacing:0}.qz::after{content:"";position:absolute;inset:-10px}
+.hasq{position:relative;overflow:visible}.qz.co{position:absolute;top:-7px;right:-6px;margin:0;width:20px;height:20px;z-index:2;background:var(--bg);box-shadow:0 0 0 1.5px var(--a);color:var(--a)}.qz.co::after{inset:-7px}.off>.qz.co{box-shadow:0 0 0 1.5px var(--line);color:var(--ink)}.qb.best::after{right:18px}
+.main .qz{vertical-align:5px}.need .qz,.plain .qz{justify-self:start}.need li{position:relative}.need li>.qz{position:absolute;top:2px;right:0}
+#tip{position:fixed;z-index:80;width:min(330px,calc(100vw - 20px));display:grid;gap:7px;padding:13px 15px;border-radius:10px;background:var(--ink);color:#0f1c1f;box-shadow:0 12px 44px #000c;font:400 15px/1.35 "Saira",sans-serif;text-align:start;animation:pop .16s}#tip b{font:700 21px/1.1 var(--num)}#tip q{quotes:none;font-size:13.500px;opacity:.72}#tip dl{gap:4px 10px;grid-template-columns:auto 1fr;padding-top:7px;border-top:1px solid #0003}#tip dt{color:inherit;font-weight:600;white-space:nowrap}#tip dd{text-align:start;font-size:14px}
+button .qz:not(.co)::after{inset:-3px}

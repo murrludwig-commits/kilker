@@ -8,6 +8,7 @@ import * as P2 from './ui/pages2.js';
 import { R_NODES } from './data/trees.js';
 import * as C from './ui/cosmos.js';
 import * as FX from './ui/fx.js';
+import { mark, closeTip, explain } from './ui/explain.js';
 import * as SFX from './ui/sfx.js';
 import { ui, PAGES, NAV, GROUPS, groupOf, subnav, subKey, top, topKey, nav, coreInfo, coreKey, relicInfo, oddsHtml, skHiNow, rtNodes } from './ui/pages.js';
 import { $, View, toast, dialog, esc } from './ui/core.js';
@@ -35,14 +36,16 @@ function draw() {
   vTop.render(top, topKey()); vNav.render(nav, 'n'); vCore.render(coreInfo, coreKey());
   const P = PAGES[ui.page], a = document.activeElement;
   if (a?.matches?.('#page select, #page input') && vPage.key !== null && vPage.key !== P.key() + '#' + subKey()) { if (a.id !== 'mech') return vPage.update(); }
-  vPage.render(() => subnav() + P.html(), P.key() + '#' + subKey());
+  vPage.render(() => subnav() + P.html(), P.key() + '#' + subKey()); marks();
 }
-const redraw = () => { vPage.key = null; draw(); };
+let markT = 0, markKey = ''; // nach jedem Neuaufbau und sonst jede Sekunde, falls Zahlen dazukommen
+function marks() { if (!(G.S.set.qm ?? 1)) return; const k = vPage.key + vCore.key + vTop.key, n = performance.now(); if (k === markKey && n - markT < 1000) return; markT = n; markKey = k; for (const x of ['#top', '#coreinfo', '#page', '#dlg[open] .dbody']) mark($(x)); }
+const redraw = () => { markKey = ''; vPage.key = null; draw(); };
 
 let tour = []; const lastTab = {}; // zuletzt offener Reiter je Menügruppe
 function go(p) {
   if (!PAGES[p]) return;
-  ui.page = p; lastTab[groupOf(p)[0]] = p; document.body.dataset.page = p; if ($('#dlg').open) $('#dlg').close();
+  closeTip(); ui.page = p; lastTab[groupOf(p)[0]] = p; document.body.dataset.page = p; if ($('#dlg').open) $('#dlg').close();
   redraw(); const pe = $('#page'); pe.classList.remove('enter'); void pe.offsetWidth; pe.classList.add('enter'); setTimeout(() => pe.classList.remove('enter'), 700); pe.scrollTop = 0; scrollTo(0, 0);
   const it = P2.INTRO[p]; if (ready && it && !G.S.x.seen['p' + it]) { G.S.x.seen['p' + it] = 1; const h = P2.HELP[it]; dialog(h[0], `<p>${h[1]}</p>`, [['Verstanden', null, 'hot']]); }
   const n = Date.now(); tour = [...tour.filter(x => n - x[1] < 20000 && x[0] !== p), [p, n]]; if (tour.length >= NAV.length - 2) G.secret(7);
@@ -285,4 +288,4 @@ async function start() {
   self.claude?.hot?.snapshot?.(() => { SV.save(); return {}; });
 }
 start();
-if (/[?&]dev\b/.test(location.search)) self.EU = { G, SV, C, K, FX, P2, go, draw, act }; // nur zum Testen: index.html?dev
+if (/[?&]dev\b/.test(location.search)) self.EU = { G, SV, C, K, FX, P2, go, draw, act, explain }; // nur zum Testen: index.html?dev
