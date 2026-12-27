@@ -6,7 +6,7 @@ import { UPGRADES, COMBOS, CHAINS, MACHINES, M_VAL, RECIPES, ABILITIES, WEATHER,
 import { RESEARCH, R_NODES, researchCost, REBIRTH_TREE, PRESTIGE_TREE, ASC_TREE, RETIRED } from './data/trees.js';
 import { universe, UM_COST, UM_BASE, UM_GROW, techCost } from './data/universes.js';
 import { RELICS, RARITIES, BY_RARITY, SET_FX, CHESTS } from './data/relics.js';
-import { ACHS, MISSION_KINDS, MISSION_ORDER, STEPS } from './data/goals.js';
+import { ACHS, STEPS } from './data/goals.js';
 const { DEPTS } = DP;
 const L2 = Math.log10(2), Z = () => new D(0, 0), arr = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 export const UP = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
@@ -22,7 +22,7 @@ export function fresh() {
     rb: 0, rbt: 0, pr: 0, pp: Z(), asc: 0, ap: 0, u: 1,
     uc: {}, ut: {}, um: {}, tech: {}, mech: {}, ch: { done: {}, act: null },
     mc: arr(10, () => ({})), mb: arr(10, () => 0), rc: {}, cb: {}, chn: arr(12, () => ({ on: 0, b: 0, p: 0 })),
-    auto: {}, msn: { n: 0, slots: [] }, ach: {}, sec: {}, ab: {}, buffs: [],
+    auto: {}, msn: { n: 0 }, ach: {}, sec: {}, ab: {}, buffs: [],
     ct: { click: 0, buy: 0, up: 0, draw: 0, com: 0, chain: 0, rs: 0, fuse: 0, evo: 0, rb: 0, pr: 0, ch: 0, unl: 1, orb: 0, eks: 0 }, runClicks: 0, runT: 0, prT: 0,
     rbf: 0, rbs: 0, law: -1, offer: [], reroll: 0, laws: {}, step: 0,
     best: 0, life: Z(), hist: [],
@@ -37,7 +37,8 @@ export const setState = s => { S = s;
   if (S.rt.r11 > 1) { for (let i = 1; i < S.rt.r11; i++) sp = sp.add(D.of(Math.ceil(15 * 1.7 ** i))); S.rt.r11 = 1; }
   if (S.seeds !== undefined) { sp = sp.add(D.of(S.seeds)); delete S.seeds; }
   S.rbt = Math.max(S.rbt, S.rb, S.rbs); if (!sp.zero) S.rb = Math.min(1e300, S.rb + Math.floor(sp.num()));
-  dirty(); recalc(); fillMissions(); };
+  S.msn = { n: S.msn?.n || 0 }; for (let i = 0; i < 7; i++) if (S.ach['msn' + i]) { delete S.ach['msn' + i]; S.ach['orb' + i] = 1; } // Missionen gibt es nicht mehr, ihr verdienter Bonus bleibt
+  dirty(); recalc(); };
 const listeners = [];
 export const on = f => listeners.push(f);
 const emit = (type, data) => listeners.forEach(f => f(type, data));
@@ -72,7 +73,7 @@ function buildStatic() {
   add('Prestigebaum', b => { for (const n of PRESTIGE_TREE) apply(b, n.fx, S.pt[n.id]); });
   add('Aufstiegsbaum', b => { for (const n of ASC_TREE) apply(b, n.fx, S.at[n.id]); });
   add('Erfolge', b => { const n = Object.keys(S.ach).length; b.all = Math.log10(1 + .04 * n); b.res = Math.log10(1 + .005 * n); });
-  add('Missionen', b => { b.all = Math.log10(1 + .02 * S.msn.n); });
+  add('Frühere Missionen', b => { b.all = Math.log10(1 + .02 * S.msn.n); });
   add('Herausforderungen', b => { const n = Object.keys(S.ch.done).length; apply(b, 'all*1000 res*1.5', n); });
   add('Universen', b => {
     for (const u in S.tech) universe(+u).techs.forEach((t, i) => t[1] !== 'mauto=1' && apply(b, t[1], S.tech[u][i]));
@@ -194,7 +195,7 @@ export function buyProd(d, t, mode, share = 1) {
 // ───────── Abteilungen
 const COND = {
   E: v => L() >= v, res: (d, v) => S.tot[d].log10() >= v, own: (d, t, n) => (t < 0 ? S.own[d].reduce((x, y) => x + y, 0) : S.own[d][t]) >= n, rs: id => !!S.rs[id], rb: n => S.ct.rb >= n, pr: n => S.ct.pr >= n,
-  asc: n => S.asc >= n, msn: n => S.msn.n >= n, ach: n => Object.keys(S.ach).length >= n, rel: n => relDistinct() >= n, com: n => S.ct.com >= n, sec: n => Object.keys(S.sec).length >= n,
+  asc: n => S.asc >= n, ach: n => Object.keys(S.ach).length >= n, rel: n => relDistinct() >= n, com: n => S.ct.com >= n, sec: n => Object.keys(S.sec).length >= n,
 };
 export const condOk = ([k, ...a]) => COND[k](...a);
 export function condText([k, ...a]) {
@@ -206,7 +207,6 @@ export function condText([k, ...a]) {
     case 'rb': return `${a[0]} Wiedergeburt${a[0] > 1 ? 'en' : ''}`;
     case 'pr': return `${a[0]} Prestige`;
     case 'asc': return `${a[0]} Aufstieg${a[0] > 1 ? 'e' : ''}`;
-    case 'msn': return `${a[0]} Missionen erfüllt`;
     case 'ach': return `${a[0]} Erfolge`;
     case 'rel': return `${a[0]} verschiedene Relikte`;
     case 'com': return `${a[0]} gefangene Kometen`;
@@ -550,28 +550,8 @@ export function catchComet() {
   return msg;
 }
 
-// ───────── Missionen und Erfolge
-export const metric = k => ({ E: S.best, rel: relDistinct(), asc: S.asc, uni: S.u, msn: S.msn.n, sec: Object.keys(S.sec).length, hours: S.t / 3600 }[k] ?? S.ct[k] ?? 0);
-function newMission(i) {
-  let kind = MISSION_ORDER[i % MISSION_ORDER.length];
-  if (kind === 'draw' && !chestOpen(0) || kind === 'rs' && !S.unl[15] || kind === 'chain' && !S.chn.some(c => c.on) || kind === 'fuse' && !S.unl[7] || kind === 'rb' && !S.ct.rb) kind = i % 2 ? 'buy' : 'up';
-  const goal = kind === 'earn' ? D.log(Math.max(3, (prodE > -Infinity ? prodE : 1) + 2.95)) : MISSION_KINDS[kind][1](i);
-  return { i, kind, goal, base: kind === 'earn' ? S.life : S.ct[kind] };
-}
-export function missionProgress(m) {
-  if (m.kind === 'earn') { const x = S.life.sub(m.base); return { v: x, f: x.zero ? 0 : Math.min(1, 10 ** (x.log10() - m.goal.log10())) }; }
-  const v = Math.max(0, S.ct[m.kind] - m.base); return { v, f: Math.min(1, v / m.goal) };
-}
-function fillMissions() { const s = S.msn; s.next ??= 0; while (s.slots.length < 3) s.slots.push(newMission(s.next++)); }
-export const missionReward = () => 300 * 10 ** g('msn');
-export function claimMission(k) {
-  const m = S.msn.slots[k];
-  if (!m || missionProgress(m).f < 1) return false;
-  S.msn.n++; burst(missionReward());
-  if (S.unl[15]) gain(15, D.of(5 + m.i)); if (S.unl[16]) gain(16, D.of(20 + 5 * m.i));
-  S.msn.slots[k] = newMission(S.msn.next++); dirty();
-  return true;
-}
+// ───────── Erfolge
+export const metric = k => ({ E: S.best, rel: relDistinct(), asc: S.asc, uni: S.u, sec: Object.keys(S.sec).length, hours: S.t / 3600 }[k] ?? S.ct[k] ?? 0);
 function checkAch() {
   for (const a of ACHS) if (!S.ach[a.id] && metric(a.key) >= a.v) { S.ach[a.id] = 1; dirty(); emit('ach', a); }
   if (S.ct.ch >= 9) unique(5);
@@ -734,7 +714,7 @@ export function tick(dt, off = false) {
     if (comet && comet.end < S.t) { comet = null; emit('comet', null); }
     if (!comet && (nextComet -= dt * (1 + g('ev'))) <= 0) { nextComet = 90 + Math.random() * 90; spawnComet(); if (autoOn('com')) emit('toast', catchComet()); }
   }
-  if ((achT += dt) >= 1) { achT = 0; checkUnlocks(); checkAch(); fillMissions(); }
+  if ((achT += dt) >= 1) { achT = 0; checkUnlocks(); checkAch(); }
   if ((histT += dt) >= 60) { histT = 0; S.hist.push(Math.round(Math.max(0, l) * 100) / 100); if (S.hist.length > 240) S.hist = S.hist.filter((_, i) => i % 2); }
 }
 export const offEff = () => Math.min(3, .5 * 10 ** g('off'));

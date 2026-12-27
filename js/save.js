@@ -34,7 +34,6 @@ export function revive(data) {
   };
   const s = merge(base, raw);
   for (const k of ['uc', 'ut']) for (const u in s[k]) s[k][u] = D.of(s[k][u]);
-  for (const m of s.msn.slots) if (m.kind === 'earn') { m.goal = D.of(m.goal); m.base = D.of(m.base); }
   return s;
 }
 

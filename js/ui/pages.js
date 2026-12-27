@@ -7,14 +7,14 @@ import { LAWS, UPGRADES, UP_CATS, COMBOS, CHAINS, MACHINES, M_VAL, RECIPES, ABIL
 import { RESEARCH, R_NODES } from '../data/trees.js';
 import { universe, MECH_INFO, UM_BASE } from '../data/universes.js';
 import { RELICS, RARITIES, BY_RARITY, SET_FX, CHESTS } from '../data/relics.js';
-import { ACHS, SECRETS, UNIQUE_HINTS, MISSION_KINDS } from '../data/goals.js';
+import { ACHS, SECRETS, UNIQUE_HINTS } from '../data/goals.js';
 import { describe, MULT, ADD } from '../data/effects.js';
 import { t, dis, css, on, attr, bar, esc } from './core.js';
 import { icon, relicSvg, gearSvg, abbr, spectrum } from './art.js';
 import { STAGES, stageOf } from './cosmos.js';
 
 const S = () => G.S, dep = d => DEPTS[d - 1];
-export const ui = { page: 'home', dept: 1, cat: 'Alle', rar: 0, node: {}, uni: 0, gt: 'miss', st: 'all', pull: null, combo: [] };
+export const ui = { page: 'home', dept: 1, cat: 'Alle', rar: 0, node: {}, uni: 0, gt: 'ach', st: 'all', pull: null, combo: [] };
 const cn = c => (c > 1 ? dep(c).res : 'Urenergie');
 const ratio = (have, cost) => { const d = have - cost; return d >= 0 ? 1 : d < -4 ? 0 : 10 ** d; };
 const rs = l => fmtL(l) + '/s';
@@ -22,12 +22,12 @@ const btn = (a, inner, off, cls = '', hold = '') => `<button class="buy ${cls}" 
 const wait = (cost, have, rate) => { if (have >= cost) return ''; if (rate === -Infinity) return ''; const s = 10 ** (cost - rate) * (1 - (have > -Infinity ? 10 ** (have - cost) : 0)); return s < 864e3 ? 'in ' + time(s) : ''; };
 
 export const NAV = [
-  ['home', 'Übersicht', 'home'], ['prod', 'Produktion', 'prod'], ['dept', 'Abteilungen', 'dept'], ['up', 'Upgrades', 'up'], ['mach', 'Maschinen', 'mach'], ['auto', 'Automatik', 'auto'], ['rs', 'Forschung', 'rs'], ['relic', 'Relikte', 'relic'], ['goal', 'Ziele', 'goal'],
+  ['home', 'Übersicht', 'home'], ['prod', 'Produktion', 'prod'], ['dept', 'Abteilungen', 'dept'], ['up', 'Upgrades', 'up'], ['mach', 'Maschinen', 'mach'], ['auto', 'Automatik', 'auto'], ['rs', 'Forschung', 'rs'], ['relic', 'Relikte', 'relic'], ['goal', 'Erfolge', 'goal'],
   ['rb', 'Wiedergeburt', 'rb'], ['pr', 'Prestige', 'pr'], ['asc', 'Aufstieg', 'asc'], ['uni', 'Universen', 'uni'], ['stat', 'Statistiken', 'stat'], ['set', 'Einstellungen', 'set'],
 ];
 export const badge = { home: () => G.step()?.done || S().offer.length > 0, // Hinweispunkte im Menü
-  up: () => UPGRADES.some(u => G.upVisible(u) && G.upOffer(u, 1).ok), rs: () => S().unl[15] && Object.keys(R_NODES).some(id => G.rsState(id).ok), goal: () => S().msn.slots.some(m => G.missionProgress(m).f >= 1),
-  rb: () => G.rbGain() > 0 || G.TREES.rt[0].some(n => G.nodeState('rt', n).ok), pr: () => G.canPrestige() || G.TREES.pt[0].some(n => G.nodeState('pt', n).ok), asc: () => G.canAscend() || G.TREES.at[0].some(n => G.nodeState('at', n).ok),
+  rs: () => S().unl[15] && Object.keys(R_NODES).some(id => G.rsState(id).ok),
+  rb: () => G.rbGain() > Math.max(0, S().rb), pr: () => G.canPrestige() || G.TREES.pt[0].some(n => G.nodeState('pt', n).ok), asc: () => G.canAscend() || G.TREES.at[0].some(n => G.nodeState('at', n).ok),
   relic: () => G.chestOpen(1) && G.chestMax(1) >= 10, uni: () => G.uniOpen() && [0, 1, 2, 3, 4, 5].some(i => G.techState(S().u, i).ok), auto: () => G.AUTOS.some(a => !S().auto[a.id] && G.autoVisible(a) && S().res[8].log10() >= a.c), mach: () => S().unl[7] && MACHINES.some(m => (S().mc[m.id][1] || 0) >= 3),
 };
 
@@ -40,7 +40,16 @@ export const top = () => `<button id="brand" data-a="title">Elemental<br>Univers
  <div class="main"><strong>${t(() => fmt(S().res[1]))}</strong><span>Urenergie, ${t(() => (G.prodE > -Infinity ? '+' + rs(G.prodE) : 'noch keine Produktion'))}</span></div>
  <div class="chips">${[15, 16, 7, 8].filter(d => S().unl[d]).map(d => `<span class="chip" title="${dep(d).res}">${sym(d, 's')}<b>${t(() => fmt(S().res[d]))}</b></span>`).join('')}${S().ct.rb ? `<span class="chip" title="Wiedergeburten">${icon('rb')}<b>${t(() => fmtInt(S().rb))}</b></span>` : ''}${S().ct.pr ? `<span class="chip" title="Prestigepunkte">${icon('pr')}<b>${t(() => fmt(S().pp))}</b></span><span class="chip" title="${esc(universe(S().u).cur)}">${icon('uni')}<b>${t(() => fmt(G.ucOf(S().u)))}</b></span>` : ''}${S().asc ? `<span class="chip" title="Aufstiegssterne">${icon('asc')}<b>${t(() => fmtInt(S().ap))}</b></span>` : ''}</div>`;
 export const topKey = () => [S().unl[7], S().unl[8], S().unl[15], S().unl[16], !!S().ct.rb, !!S().ct.pr, S().asc > 0, S().u].join();
-export const nav = () => { const main = ['home', 'prod', 'up', 'relic']; return NAV.map(([id, n, i]) => `<button data-a="go|${id}" class="${main.includes(id) ? 'm' : ''}"${on('on', () => ui.page === id)}${on('dot', () => !!badge[id]?.())}>${icon(i)}<span>${n}</span></button>`).join('') + `<button data-a="more" class="m only"${on('dot', () => NAV.some(([id]) => !main.includes(id) && badge[id]?.()))}>${icon('more')}<span>Mehr</span></button>`; };
+// Menü: sechs Gruppen, die einzelnen Bereiche liegen als Reiter oben auf der Seite
+export const GROUPS = [['home', 'Übersicht', 'home', ['home']], ['build', 'Bauen', 'prod', ['prod', 'dept', 'mach', 'auto']], ['better', 'Verbessern', 'up', ['up', 'rs']], ['collect', 'Sammeln', 'relic', ['relic', 'goal']], ['reset', 'Neustart', 'rb', ['rb', 'pr', 'asc', 'uni']], ['more', 'Mehr', 'more', ['stat', 'set']]];
+const OPEN = { mach: () => S().unl[3] || S().ct.pr, auto: () => S().unl[8] || S().ct.pr, rs: () => S().unl[15] || S().ct.pr, relic: () => G.chestOpen(1) || S().ct.draw, asc: () => S().ct.pr || S().asc, uni: () => S().ct.pr || S().asc }; // der Rest ist immer da
+export const pageOpen = id => id === ui.page || !OPEN[id] || !!OPEN[id]();
+export const groupOf = id => GROUPS.find(g => g[3].includes(id));
+const seen = {}; // Hinweispunkt erlischt nach dem Besuch und kommt erst bei etwas Neuem wieder
+const dotted = id => { const now = pageOpen(id) && !!badge[id]?.(); if (!now) seen[id] = false; else if (ui.page === id) seen[id] = true; return now && (id === 'home' || !seen[id]); };
+export const nav = () => GROUPS.map(([id, n, i, list]) => `<button data-a="grp|${id}"${on('on', () => list.includes(ui.page))}${on('dot', () => list.map(dotted).some(Boolean))}>${icon(i)}<span>${n}</span></button>`).join('');
+export const subKey = () => groupOf(ui.page)[3].filter(pageOpen).join();
+export const subnav = () => { const list = groupOf(ui.page)[3].filter(pageOpen); return list.length < 2 ? '' : `<nav class="sub-nav" aria-label="${groupOf(ui.page)[1]}">${list.map(id => { const [, n, i] = NAV.find(x => x[0] === id); return `<button data-a="go|${id}"${id === ui.page ? ' class="on" aria-current="page"' : on('dot', () => dotted(id))}>${icon(i)}<span>${n}</span></button>`; }).join('')}</nav>`; };
 export const questBox = () => { const s = G.step(); return s ? `<section class="quest" data-a="quest" role="button" tabindex="0"${on('done', () => G.step()?.done)}><div class="grow"><small>${t(() => (G.step()?.done ? 'Ziel erreicht, tippe zum Abholen' : `Chronik, Ziel ${S().step + 1}`))}</small><b>${s.text}</b>${bar(() => G.step()?.f)}</div><span class="gift">${s.gift ? `+${s.gift} Relikt${s.gift > 1 ? 'e' : ''}` : 'Schub'}</span></section>` : ''; };
 export const lawCard = (l, pick) => `<${pick ? `button data-a="law|${l.id}"` : 'div'} class="law" style="--h:${l.hue}"><b>${l.name}</b><span>${l.text.replace(/ %/g, '\u00a0%')}</span>${pick ? `<small>${S().laws[l.id] ? 'Bekannt' : 'Neu, dauerhaft +15 % Urenergie'}</small>` : ''}</${pick ? 'button' : 'div'}>`;
 export const lawChoice = () => `<p>Welches Gesetz soll in diesem Durchlauf gelten?</p><div class="laws">${S().offer.map(i => lawCard(LAWS[i], true)).join('')}</div>${S().reroll ? '<div class="row"><button class="btn" data-a="lawre">Drei andere zeigen (einmal)</button></div>' : ''}`;
@@ -67,8 +76,7 @@ function mechBox() {
 }
 const mechKey = () => (G.uniOpen() ? G.mechKind() + G.mechAuto() : '');
 
-const missionRow = (m, i) => { const k = MISSION_KINDS[m.kind][0].replace('#', m.kind === 'earn' ? fmt(m.goal) : fmtInt(m.goal)); return `<li class="line"><div class="grow"><b>${k}</b><small>${t(() => { const p = G.missionProgress(m); return `${m.kind === 'earn' ? fmt(p.v) : fmtInt(p.v)} von ${m.kind === 'earn' ? fmt(m.goal) : fmtInt(m.goal)}`; })}</small>${bar(() => G.missionProgress(m).f)}</div><button class="btn hot" data-a="claim|${i}"${dis(() => G.missionProgress(m).f < 1)}>Abholen</button></li>`; };
-const condProg = ([k, ...a]) => { const s = S(); switch (k) { case 'E': return Math.max(0, G.L()) / a[0]; case 'res': return Math.max(0, s.tot[a[0]].log10()) / a[1]; case 'own': return s.own[a[0]][a[1]] / a[2]; case 'rs': return +!!s.rs[a[0]]; case 'rb': return s.ct.rb / a[0]; case 'pr': return s.ct.pr / a[0]; case 'asc': return s.asc / a[0]; case 'msn': return s.msn.n / a[0]; case 'ach': return Object.keys(s.ach).length / a[0]; case 'rel': return G.relDistinct() / a[0]; case 'com': return s.ct.com / a[0]; default: return Object.keys(s.sec).length / a[0]; } };
+const condProg = ([k, ...a]) => { const s = S(); switch (k) { case 'E': return Math.max(0, G.L()) / a[0]; case 'res': return Math.max(0, s.tot[a[0]].log10()) / a[1]; case 'own': return s.own[a[0]][a[1]] / a[2]; case 'rs': return +!!s.rs[a[0]]; case 'rb': return s.ct.rb / a[0]; case 'pr': return s.ct.pr / a[0]; case 'asc': return s.asc / a[0]; case 'ach': return Object.keys(s.ach).length / a[0]; case 'rel': return G.relDistinct() / a[0]; case 'com': return s.ct.com / a[0]; default: return Object.keys(s.sec).length / a[0]; } };
 const needList = d => `<ul class="need">${d.need.map(c => `<li${on('ok', () => G.condOk(c))}><span>${esc(G.condText(c))}</span>${bar(() => condProg(c))}</li>`).join('')}</ul>`;
 const nextDepts = () => DEPTS.filter(d => !S().unl[d.id]).map(d => [d, d.need.filter(c => !G.condOk(c)).length, d.u]).sort((a, b) => a[2] - b[2]).slice(0, 2).map(x => x[0]);
 
@@ -83,10 +91,9 @@ const quickBuy = () => { const ups = openUps(), item = (a, name, sub, k, cost, o
 // ───────── Seiten
 export const PAGES = {
   home: {
-    key: () => [quickKey(), S().msn.slots.map(m => m.i), nextDepts().map(d => d.id), mechKey(), S().unl.join(''), G.weather()[0], S().ch.act ? 1 : 0].join('|'),
+    key: () => [quickKey(), nextDepts().map(d => d.id), mechKey(), S().unl.join(''), G.weather()[0], S().ch.act ? 1 : 0].join('|'),
     html: () => `${S().ch.act ? chBanner() : ''}${quickBuy()}
     <div class="cols"><section class="box"><h3>Nächste Freischaltungen</h3>${nextDepts().map(d => `<div class="nextd">${sym(d.id)}<div class="grow"><b>${d.name}</b><p class="sub">${d.text}</p>${needList(d)}</div></div>`).join('') || '<p>Alle 26 Abteilungen sind offen.</p>'}</section>
-    <section class="box"><h3>Missionen</h3><ul class="plain">${S().msn.slots.map(missionRow).join('')}</ul><p class="sub">${t(() => `Jede Mission gibt ${time(G.missionReward())} Produktion und dauerhaft +2 % Urenergie. Erfüllt: ${S().msn.n}`)}</p></section>
     ${mechBox()}
     <section class="box"><h3>Kosmisches Wetter: ${G.weather()[0]}</h3><p>${describe(G.weather()[1], false)}</p><p class="sub">${t(() => 'Wechselt in ' + time(900 - Date.now() / 1000 % 900))}</p></section>
     <section class="box wide"><h3>Ressourcen</h3><table class="res"><thead><tr><th>Abteilung</th><th>Bestand</th><th>Pro Sekunde</th><th>Bonus</th></tr></thead><tbody>${DEPTS.filter(d => S().unl[d.id]).map(d => `<tr data-a="open|${d.id}" tabindex="0"><td>${sym(d.id, 's')} ${d.res}${S().mgr[d.id] ? '' : ' <small class="warn">kein Manager</small>'}</td><td>${t(() => fmt(S().res[d.id]))}</td><td>${t(() => (G.rate[d.id] > -Infinity ? fmtL(G.rate[d.id]) : '0'))}</td><td>${t(() => synText(d.id))}</td></tr>`).join('')}</tbody></table></section></div>`,
@@ -155,10 +162,9 @@ export const PAGES = {
     },
   },
   goal: {
-    key: () => [ui.gt, S().msn.slots.map(m => m.i), Object.keys(S().ach).length, Object.keys(S().sec).length].join('|'),
-    html: () => `<h2>Ziele</h2><div class="tabs">${[['miss', 'Missionen'], ['ach', `Erfolge ${Object.keys(S().ach).length}/${ACHS.length}`], ['sec', `Geheimnisse ${Object.keys(S().sec).length}/12`]].map(([k, n]) => `<button class="tab ${ui.gt === k ? 'on' : ''}" data-a="gt|${k}">${n}</button>`).join('')}</div>
-    ${ui.gt === 'miss' ? `<section class="box"><ul class="plain">${S().msn.slots.map(missionRow).join('')}</ul><p class="sub">Belohnung: sofortige Produktion, Forschungspunkte, Staub und dauerhaft +2 % Urenergie je Mission. Bisher erfüllt: ${S().msn.n}</p></section>`
-      : ui.gt === 'ach' ? `<p class="sub">Jeder Erfolg gibt dauerhaft +4 % Urenergie und +0,5 % Ressourcen.</p><div class="grid small">${ACHS.filter((a, i) => S().ach[a.id] || !ACHS[i - 1] || ACHS[i - 1].key !== a.key || S().ach[ACHS[i - 1].id]).map(a => `<div class="card ${S().ach[a.id] ? 'good' : ''}"><b>${a.name}</b><p>${a.text.replace('#', a.key === 'E' ? a.v : fmtInt(a.v))}</p>${S().ach[a.id] ? '<small>Erreicht</small>' : bar(() => G.metric(a.key) / a.v)}</div>`).join('')}</div>`
+    key: () => [ui.gt, Object.keys(S().ach).length, Object.keys(S().sec).length].join('|'),
+    html: () => `<h2>Erfolge</h2><div class="tabs">${[['ach', `Erfolge ${Object.keys(S().ach).length}/${ACHS.length}`], ['sec', `Geheimnisse ${Object.keys(S().sec).length}/12`]].map(([k, n]) => `<button class="tab ${ui.gt === k ? 'on' : ''}" data-a="gt|${k}">${n}</button>`).join('')}</div>
+    ${ui.gt === 'ach' ? `<p class="sub">Jeder Erfolg gibt dauerhaft +4 % Urenergie und +0,5 % Ressourcen.</p><div class="grid small">${ACHS.filter((a, i) => S().ach[a.id] || !ACHS[i - 1] || ACHS[i - 1].key !== a.key || S().ach[ACHS[i - 1].id]).map(a => `<div class="card ${S().ach[a.id] ? 'good' : ''}"><b>${a.name}</b><p>${a.text.replace('#', a.key === 'E' ? a.v : fmtInt(a.v))}</p>${S().ach[a.id] ? '<small>Erreicht</small>' : bar(() => G.metric(a.key) / a.v)}</div>`).join('')}</div>`
         : `<p class="sub">Jedes Geheimnis schenkt ein geheimes Relikt.</p><div class="grid small">${SECRETS.map(s => `<div class="card ${S().sec[s.id] ? 'good' : ''}"><b>${S().sec[s.id] ? s.name : 'Unentdeckt'}</b><p>${s.hint}</p></div>`).join('')}</div>`}`,
   },
   rb: {
@@ -172,7 +178,7 @@ export const PAGES = {
       <ul class="need"><li${on('ok', () => G.L() >= G.prReq())}><span>${t(() => `${fmtL(G.prReq())} Urenergie in diesem Durchlauf`)}</span>${bar(() => G.L() / G.prReq())}</li><li${on('ok', () => G.rbEver() >= G.prNeedRb())}><span>${t(() => `${fmtInt(G.rbEver())} von ${G.prNeedRb()} Wiedergeburten`)}</span>${bar(() => G.rbEver() / G.prNeedRb())}</li></ul><p class="sub">${t(() => `Kosmische Geduld: Nach 2 Stunden im Durchlauf sinkt der nötige Exponent um 1,5 % je Stunde, höchstens um 30 %. Aktuell −${pct(1 - G.patience())}.`)}</p></div>
       ${btn('prestige', `<b>Prestige</b><span>${t(() => `+${fmt(G.ppGain())} Prestigepunkte`)}</span>`, () => !G.canPrestige(), 'huge')}</section>
       <div class="ladder">${Array.from({ length: 6 }, (_, i) => Math.max(1, S().pr - 2) + i).map(n => `<span class="${n <= S().pr ? 'on' : ''}">${n}.<b>${fmtX(G.prBase(n))}</b></span>`).join('')}</div><p class="sub">Grundwerte je Prestige-Anzahl. Aufstiege, Relikte und Bäume verstärken sie zusätzlich.</p>
-      ${rules(['Alles aus der Wiedergeburt', 'Alle Wiedergeburten', 'Der gesamte Wiedergeburtsbaum', ...keep.filter(x => !k(x[0])).map(x => x[1])], ['Prestigebaum und Prestigepunkte', ...keep.filter(x => k(x[0])).map(x => x[1] + ' (durch Baum)'), 'Relikte, Erfolge, Missionen, Geheimnisse', 'Aufstiege, Universumswährungen und -technik'])}
+      ${rules(['Alles aus der Wiedergeburt', 'Alle Wiedergeburten', 'Der gesamte Wiedergeburtsbaum', ...keep.filter(x => !k(x[0])).map(x => x[1])], ['Prestigebaum und Prestigepunkte', ...keep.filter(x => k(x[0])).map(x => x[1] + ' (durch Baum)'), 'Relikte, Erfolge, Geheimnisse', 'Aufstiege, Universumswährungen und -technik'])}
       ${S().ct.pr ? treeView('pt', 'Prestigebaum', 'Prestigepunkte') : '<section class="box dim"><h3>Prestigebaum</h3><p>Öffnet nach deinem ersten Prestige. Seine Upgrades überstehen Wiedergeburten und Prestiges und gehen erst beim Aufstieg verloren.</p></section>'}`; },
   },
   asc: {
@@ -180,7 +186,7 @@ export const PAGES = {
     html: () => `<h2>Aufstieg</h2><section class="box reset"><div><p class="big">${S().asc} <small>${t(() => `Aufstiege insgesamt, Urenergie ${fmtX(G.ascLog(S().asc))}`)}</small></p><div class="trio">${[0, 1, 2].map(i => `<i class="${i < G.ascIn() ? 'on' : ''}">${i + 1}</i>`).join('')}<span>Drei Aufstiege in ${esc(universe(S().u).name)} öffnen Universum ${S().u + 1}.</span></div><p>Jeder Aufstieg verstärkt die Basisproduktion ×1 Mio, den Wiedergeburtsbonus um +100 % und den Prestige-Exponenten um +10 %.</p>
       <ul class="need"><li${on('ok', () => S().pr >= G.ascNeedPr())}><span>${S().pr} von ${G.ascNeedPr()} Prestiges</span>${bar(() => S().pr / G.ascNeedPr())}</li><li${on('ok', () => G.L() >= G.ascReq())}><span>${t(() => fmtL(G.ascReq()))} Urenergie in diesem Durchlauf</span>${bar(() => G.L() / G.ascReq())}</li></ul></div>
       ${btn('ascend', `<b>Aufsteigen</b><span>+${G.apGain()} Aufstiegssterne</span>`, () => !G.canAscend(), 'huge')}</section>
-      ${rules(['Alles aus dem Prestige', 'Alle Prestiges und Prestigepunkte', 'Der gesamte Prestigebaum'], ['Aufstiegsbaum und Aufstiegssterne', 'Relikte, Erfolge, Missionen, Geheimnisse', 'Universumswährungen, -maschinen, -technik', 'Bestandene Herausforderungen'])}
+      ${rules(['Alles aus dem Prestige', 'Alle Prestiges und Prestigepunkte', 'Der gesamte Prestigebaum'], ['Aufstiegsbaum und Aufstiegssterne', 'Relikte, Erfolge, Geheimnisse', 'Universumswährungen, -maschinen, -technik', 'Bestandene Herausforderungen'])}
       ${S().asc ? treeView('at', 'Aufstiegsbaum', 'Aufstiegssterne') : '<section class="box dim"><h3>Aufstiegsbaum</h3><p>Öffnet nach deinem ersten Aufstieg und bleibt für immer.</p></section>'}`,
   },
   uni: {

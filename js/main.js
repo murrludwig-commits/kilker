@@ -5,7 +5,7 @@ import * as SV from './save.js';
 import * as C from './ui/cosmos.js';
 import * as FX from './ui/fx.js';
 import * as SFX from './ui/sfx.js';
-import { ui, PAGES, NAV, top, topKey, nav, coreInfo, coreKey, lawChoice, relicInfo, oddsHtml } from './ui/pages.js';
+import { ui, PAGES, NAV, GROUPS, groupOf, pageOpen, subnav, subKey, top, topKey, nav, coreInfo, coreKey, lawChoice, relicInfo, oddsHtml } from './ui/pages.js';
 import { $, View, toast, dialog, esc } from './ui/core.js';
 import { DEPTS } from './data/departments.js';
 import { LAWS, MACHINES, CHAINS, UPGRADES } from './data/upgrades.js';
@@ -28,17 +28,17 @@ function draw() {
   applyUniverse(); C.setStage(C.stageOf(G.S.unl)); C.setPlants(G.S.own[1]);
   vTop.render(top, topKey()); vNav.render(nav, 'n'); vCore.render(coreInfo, coreKey());
   const P = PAGES[ui.page], a = document.activeElement;
-  if (a?.matches?.('#page select, #page input') && vPage.key !== null && vPage.key !== P.key()) { if (a.id !== 'mech') return vPage.update(); }
-  vPage.render(P.html, P.key());
+  if (a?.matches?.('#page select, #page input') && vPage.key !== null && vPage.key !== P.key() + '#' + subKey()) { if (a.id !== 'mech') return vPage.update(); }
+  vPage.render(() => subnav() + P.html(), P.key() + '#' + subKey());
 }
 const redraw = () => { vPage.key = null; draw(); };
 
-let tour = [];
+let tour = []; const lastTab = {}; // zuletzt offener Reiter je Menügruppe
 function go(p) {
   if (!PAGES[p]) return;
-  ui.page = p; document.body.dataset.page = p; if ($('#dlg').open) $('#dlg').close();
+  ui.page = p; lastTab[groupOf(p)[0]] = p; document.body.dataset.page = p; if ($('#dlg').open) $('#dlg').close();
   redraw(); const pe = $('#page'); pe.classList.remove('enter'); void pe.offsetWidth; pe.classList.add('enter'); setTimeout(() => pe.classList.remove('enter'), 700); pe.scrollTop = 0; scrollTo(0, 0);
-  const n = Date.now(); tour = [...tour.filter(x => n - x[1] < 20000 && x[0] !== p), [p, n]]; if (tour.length === NAV.length) G.secret(7);
+  const n = Date.now(); tour = [...tour.filter(x => n - x[1] < 20000 && x[0] !== p), [p, n]]; if (tour.length >= 10 && NAV.every(([id]) => !pageOpen(id) || tour.some(x => x[0] === id))) G.secret(7);
 }
 const ask = (title, html, yes, f, bad) => (G.S.set.confirm || bad ? dialog(title, html, [['Abbrechen', null], [yes, f, bad ? 'bad' : 'hot']]) : f());
 
@@ -49,7 +49,7 @@ const reset = (kind, f, text) => { SFX.play('reset'); FX.sequence(kind, universe
 // ───────── Aktionen (data-a="name|arg|arg")
 let titleHits = 0;
 const A = {
-  go, more: () => dialog('Menü', `<div class="menu">${[...$('#nav').querySelectorAll('button:not(.only)')].map(b => b.outerHTML).join('')}</div>`),
+  go, grp: g => { const list = GROUPS.find(x => x[0] === g)[3]; go(lastTab[g] && pageOpen(lastTab[g]) ? lastTab[g] : list.find(pageOpen)); },
   title: () => { if (++titleHits === 13) G.secret(1); }, amt: v => { G.S.set.amt = isNaN(v) ? v : +v; redraw(); },
   open: d => { ui.dept = +d; go('prod'); }, buy: (d, i) => G.buyProd(+d, +i, G.S.set.amt), allprod: d => { let n = 0; for (let i = 4; i >= 0; i--) n += G.buyProd(+d, i, 'max', .3); for (let i = 4; i >= 0; i--) n += G.buyProd(+d, i, 'max', .9); toast(n ? fmtInt(n) + ' Anlagen gebaut' : 'Dafür reichen die Mittel noch nicht'); },
   mgr: d => G.hireMgr(+d), spec: d => G.cycleMgr(+d), du: (d, i) => G.buyDu(+d, +i), evo: (d, p) => { const r = G.evolve(+d, +p); if (r) C.burst(); return r; },
@@ -59,7 +59,7 @@ const A = {
   pick: id => { id = +id; ui.combo = ui.combo.includes(id) ? ui.combo.filter(x => x !== id) : [...ui.combo, id].slice(-2); }, combine: () => { const r = G.combine(...ui.combo); ui.combo = []; toast(r.msg, r.ok ? 'gold' : ''); if (r.ok) C.burst(120); },
   chain: id => { G.S.chn[id].on ^= 1; }, autou: id => { const r = G.unlockAuto(id); if (r) toast(G.AUTO[id].name + ' freigeschaltet'); return r; }, autot: id => { G.S.auto[id].on ^= 1; },
   rs: id => G.buyRs(id), draw: (c, k) => { const r = G.draw(+c, k === 'max' ? k : +k); if (r) { r.at = Date.now(); ui.pull = r; const f = r.list[0], b = f && RELICS[f.id]; if (b && (b.r >= 6 || b.r >= 4 && f.neu)) { FX.relicCard(b); C.burst(60); } return r.k; } }, odds: c => dialog('Ziehungschancen', oddsHtml(+c)), rar: r => { ui.rar = +r; }, relic: id => dialog(G.relCount(id) ? RELICS[id].name : 'Unentdecktes Relikt', relicInfo(RELICS[id])),
-  gt: k => { ui.gt = k; }, claim: i => { if (G.claimMission(+i)) { toast('Mission erfüllt, Belohnung erhalten'); C.burst(30); } },
+  gt: k => { ui.gt = k; },
   rebirth: () => G.rbGain() && ask('Wiedergeburt vollziehen?', `<p>Du erhältst ${fmtInt(G.rbGain())} Wiedergeburten. Energie, Ressourcen, Anlagen und Upgrades beginnen von vorn.</p>`, 'Wiedergeburt', () => reset('rebirth', () => G.rebirth(), () => ['Wiedergeburt', `${fmtInt(G.S.rb)} Leben, Urenergie ${fmtX(G.rebirthLog(G.S.rb))}`])),
   prestige: () => G.canPrestige() && ask('Prestige vollziehen?', `<p>Alles wird zurückgesetzt, auch Wiedergeburten und ihr Baum. Relikte, Erfolge und der Prestigebaum bleiben. Du erhältst ${fmt(G.ppGain())} Prestigepunkte.</p>`, 'Prestige', () => reset('prestige', () => G.prestige(), () => [`Prestige ${G.S.pr}`, `Urenergie ${fmtX(G.prestigeLog(G.S.pr))}`])),
   ascend: () => G.canAscend() && ask('Aufsteigen?', `<p>Der gesamte Fortschritt dieses Durchlaufs, alle Prestiges und der Prestigebaum werden zurückgesetzt. Du erhältst ${G.apGain()} Aufstiegssterne.</p>`, 'Aufsteigen', () => reset('ascend', () => G.ascend(), () => [G.ascIn() ? `Aufstieg ${G.S.asc}` : universe(G.S.u).name, G.ascIn() ? 'Die Basisproduktion steigt um das Millionenfache' : `Universum ${G.S.u} beginnt`])),

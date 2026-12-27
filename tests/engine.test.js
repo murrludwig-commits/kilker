@@ -135,3 +135,8 @@ test('Prestigebaum kostet Prestigepunkte, Prestiges und Multiplikator bleiben', 
   const s = reset(s => { s.pr = 4; s.ct.pr = 4; s.pp = D.of(10); }), m = G.prestigeLog(s.pr);
   assert.ok(G.buyNode('pt', 'p0')); assert.equal(s.pp.num(), 9); assert.equal(s.pr, 4); assert.equal(G.prestigeLog(s.pr), m);
 });
+test('Alte Stände mit Missionen: Bonus und Erfolge bleiben, die Missionen verschwinden', () => {
+  const s = reset(s => { s.msn = { n: 40, next: 43, slots: [{ i: 40, kind: 'buy', goal: 5, base: 0 }] }; s.ach = { msn0: 1, msn1: 1, buy0: 1 }; });
+  assert.deepEqual(s.msn, { n: 40 }); assert.deepEqual(Object.keys(s.ach).sort(), ['buy0', 'orb0', 'orb1']);
+  assert.ok(![...DEPTS].some(d => d.need.some(c => c[0] === 'msn')));
+});
