@@ -10,7 +10,7 @@ while(G.S.t<(+process.argv[2]||90)*60){const mi=m();if(G.S.t%1<.5&&mi<6||G.S.t%4
  if(!did&&Math.random()<.35){const us=UPGRADES.filter(u=>G.upVisible(u)&&G.upOffer(u,1).ok);if(us.length){G.buyUp(us[Math.random()*us.length|0].id,'max');did=1}}
  if(!did&&Math.random()<.2){const r=Object.keys(R_NODES).find(i=>G.rsState(i).ok);if(r){G.buyRs(r);did=1}}
  if(!did&&Math.random()<.1&&G.chestOpen(0)&&G.chestMax(0)>5){G.draw(0,5);did=1}
- if(!did){const d=[...Array(26).keys()].map(i=>i+1).filter(d=>G.active(d));const x=Math.random()<.5?1:d[Math.random()*d.length|0];for(let t=4;t>=0&&!did;t--)if(G.buyProd(x,t,'max'))did=1;if(!did)for(let i=0;i<3&&!did;i++)did=G.buyDu(x,i,'max')}
+ if(!did){const d=[...Array(26).keys()].map(i=>i+1).filter(d=>G.active(d));const x=Math.random()<.5?1:d[Math.random()*d.length|0];for(let t=G.S.own[x].length-1;t>=0&&!did;t--)if(G.buyProd(x,t,'max'))did=1;if(!did)for(let i=0;i<3&&!did;i++)did=G.buyDu(x,i,'max')}
  if(did)acts++;
 }
 let p=0;for(const [t,n] of ev){console.log(t.toFixed(1).padStart(5)+' min  (Pause '+(t-p).toFixed(1)+')  '+n);p=t}

@@ -87,7 +87,7 @@ test('Speichern, Laden, Beschädigung, Export', async () => {
 });
 test('alle 26 Abteilungen haben erfüllbare, beschriftete Bedingungen', () => {
   assert.equal(DEPTS.length, 26); reset();
-  for (const d of DEPTS) { assert.equal(d.prods.length, 5); for (const c of d.need) { assert.equal(typeof G.condOk(c), 'boolean'); assert.ok(!/undefined/.test(G.condText(c))); } }
+  for (const d of DEPTS) { assert.equal(d.prods.length, d.id === 1 ? 12 : 8); assert.ok(d.prods.every((_, t) => Number.isFinite(G.prodCost(d.id, t).c0) && G.prodCost(d.id, t).lg > 0)); for (const c of d.need) { assert.equal(typeof G.condOk(c), 'boolean'); assert.ok(!/undefined/.test(G.condText(c))); } }
 });
 
 test('Ekstase und Kernfunken', () => {
@@ -150,4 +150,10 @@ test('Prestige springt nicht: Wiedergeburtsbonus gebremst, einzigartige Relikte 
   const s = reset(s => { s.law = 3; s.laws = { 3: 1 }; s.offer = [1, 2, 4]; }); assert.ok(!('law' in s) && !('laws' in s) && !('offer' in s)); assert.ok(!G.breakdown('all').some(x => /gesetz/i.test(x[0])));
   assert.ok(Math.abs(10 ** G.rebirthLog(1000) - 11) < 1e-6, 'bis ×10.000 zählt jede Wiedergeburt voll'); assert.ok(G.rebirthLog(1e18) > G.rebirthLog(1e9) && G.rebirthLog(1e18) < 9);
   assert.ok(RELICS.filter(r => r.r >= 11).every(r => r.v <= 20));
+});
+test('Mehr Anlagen: alte Stände mit fünf Anlagen wachsen mit, neue produzieren', async () => {
+  const old = G.fresh(); old.own = old.own.map(() => [7, 1, 0, 0, 0]); const s = SV.revive(JSON.stringify(old)); G.setState(s);
+  assert.equal(G.S.own[1].length, 12); assert.equal(G.S.own[2].length, 8); assert.deepEqual(G.S.own[1].slice(0, 6), [7, 1, 0, 0, 0, 0]); assert.equal(new Set(DEPTS.flatMap(d => d.prods)).size, 12 + 25 * 8, 'Namen eindeutig');
+  reset(s => { s.own[1] = [3]; }); assert.deepEqual(G.S.own[1], [3, ...Array(11).fill(0)]);
+  for (let t = 5; t < 12; t++) { reset(s => give(s, 1, 60)); const b = G.prodE; assert.equal(G.buyProd(1, t, 1), 1); G.recalc(); assert.ok(G.prodE > b); }
 });

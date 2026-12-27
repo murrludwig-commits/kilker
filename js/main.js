@@ -49,7 +49,7 @@ let titleHits = 0;
 const A = {
   go, grp: g => { const list = GROUPS.find(x => x[0] === g)[3]; go(lastTab[g] || list[0]); },
   title: () => { if (++titleHits === 13) G.secret(1); }, amt: v => { G.S.set.amt = isNaN(v) ? v : +v; redraw(); },
-  open: d => { ui.dept = +d; go('prod'); }, buy: (d, i) => G.buyProd(+d, +i, G.S.set.amt), allprod: d => { let n = 0; for (let i = 4; i >= 0; i--) n += G.buyProd(+d, i, 'max', .3); for (let i = 4; i >= 0; i--) n += G.buyProd(+d, i, 'max', .9); toast(n ? fmtInt(n) + ' Anlagen gebaut' : 'Dafür reichen die Mittel noch nicht'); },
+  open: d => { ui.dept = +d; go('prod'); }, buy: (d, i) => G.buyProd(+d, +i, G.S.set.amt), allprod: d => { let n = 0; for (let i = DEPTS[d - 1].prods.length - 1; i >= 0; i--) n += G.buyProd(+d, i, 'max', .3); for (let i = DEPTS[d - 1].prods.length - 1; i >= 0; i--) n += G.buyProd(+d, i, 'max', .9); toast(n ? fmtInt(n) + ' Anlagen gebaut' : 'Dafür reichen die Mittel noch nicht'); },
   mgr: d => G.hireMgr(+d), spec: d => G.cycleMgr(+d), du: (d, i) => G.buyDu(+d, +i), evo: (d, p) => { const r = G.evolve(+d, +p); if (r) C.burst(); return r; },
   dinfo: d => { const x = DEPTS[d - 1]; G.S.unl[d] ? A.open(d) : dialog(x.name, `<p>${x.text}</p><h3>Freischaltung</h3><ul class="need">${x.need.map(c => `<li class="${G.condOk(c) ? 'ok' : ''}"><span>${esc(G.condText(c))}</span></li>`).join('')}</ul>`); },
   cat: c => { ui.cat = c; redraw(); }, up: id => G.buyUp(id, G.S.set.amt), allup: () => { let n = 0; for (const u of UPGRADES) if (G.upVisible(u)) n += G.buyUp(u.id, 'max', .5); for (const u of UPGRADES) if (G.upVisible(u)) n += G.buyUp(u.id, 'max'); toast(n ? fmtInt(n) + ' Stufen gekauft' : 'Dafür reichen die Mittel noch nicht'); },

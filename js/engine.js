@@ -13,10 +13,11 @@ export const UP = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
 
 // ───────── Zustand
 export const VERSION = 1;
+const noProds = d => arr(DEPTS[d - 1]?.prods.length ?? 5, () => 0);
 export function fresh() {
   return {
     v: VERSION, t: 0, last: Date.now(), born: Date.now(),
-    res: arr(27, Z), tot: arr(27, Z), own: arr(27, () => [0, 0, 0, 0, 0]), unl: arr(27, i => (i === 1 ? 1 : 0)),
+    res: arr(27, Z), tot: arr(27, Z), own: arr(27, noProds), unl: arr(27, i => (i === 1 ? 1 : 0)),
     mgr: arr(27, () => null), du: arr(27, () => [0, 0, 0]), evo: arr(27, () => ({ p: 0, s: 0 })),
     up: {}, rs: {}, rt: {}, at: {}, rel: {}, dr: [0, 0, 0], pity: 0,
     rb: 0, rbt: 0, pr: 0, asc: 0, ap: 0, u: 1,
@@ -31,6 +32,7 @@ export function fresh() {
 }
 export let S = fresh();
 export const setState = s => { S = s;
+  S.own = S.own.map((o, d) => noProds(d).map((_, t) => o[t] || 0)); // Stände mit weniger Anlagen auffüllen
   // Ältere Stände: entfernte Knoten erstatten, Seelenfunken (frühere Währung des Baums) eins zu eins in Wiedergeburten tauschen
   const back = t => { let x = Z(); for (const id in RETIRED[t]) if (S[t][id]) { const [c, f] = RETIRED[t][id]; for (let i = 0; i < S[t][id]; i++) x = x.add(D.of(Math.ceil(c * f ** i))); delete S[t][id]; } return x; };
   let sp = back('rt'); for (const k of ['pt', 'pp', 'law', 'offer', 'reroll', 'laws']) delete S[k]; // Prestigebaum und -punkte: ersetzt durch die Prestige-Liste
@@ -514,7 +516,7 @@ export function unlockAuto(id) {
 let autoT = 0;
 export function runAutos(off = false, all = false) {
   const go = id => all || autoOn(id), sh = id => (all ? .5 : autoCfg(id));
-  for (let d = 26; d >= 1; d--) if (active(d) && go('b' + d)) for (let t = 4; t >= 0; t--) buyProd(d, t, 'max', sh('b' + d) * .999);
+  for (let d = 26; d >= 1; d--) if (active(d) && go('b' + d)) for (let t = S.own[d].length - 1; t >= 0; t--) buyProd(d, t, 'max', sh('b' + d) * .999);
   if (go('up')) for (const u of UPGRADES) if (upVisible(u)) buyUp(u.id, 'max', sh('up') * .999);
   if (go('du')) for (let d = 1; d <= 26; d++) if (active(d)) { for (let i = 0; i < 3; i++) buyDu(d, i, 'max', sh('du')); evolve(d, S.evo[d].p || (DEPTS[d - 1].fx === 'all' ? 2 : 1)); }
   if (go('mgr')) for (let d = 1; d <= 26; d++) if (active(d) && mgrCost(d) < S.res[1].log10() + Math.log10(sh('mgr'))) hireMgr(d);
@@ -562,7 +564,7 @@ function checkAch() {
   if (relDistinct() >= 200) unique(6);
   if (S.ct.rb >= 1e6) unique(7);
   if (S.t >= 86400) unique(9);
-  for (let d = 1; d <= 26; d++) { const o = S.own[d]; if (o.includes(42)) secret(4); if (o[0] >= 100 && o.every(x => x === o[0])) secret(5); }
+  for (let d = 1; d <= 26; d++) { const o = S.own[d]; if (o.includes(42)) secret(4); if (o[0] >= 100 && o.slice(0, 5).every(x => x === o[0])) secret(5); }
   if (S.ct.rb && !S.runClicks && L() >= 12) secret(8);
 }
 
@@ -584,7 +586,7 @@ function flowRb(dt) { // Seelenstrom: schreibt laufend einen Anteil gut, Energie
 }
 function resetRun() { // was eine Wiedergeburt zurücksetzt
   const keep = [7, 8, 15, 16];
-  for (let d = 1; d <= 26; d++) { if (!keep.includes(d)) S.res[d] = Z(); S.tot[d] = Z(); S.own[d] = [0, 0, 0, 0, 0]; S.du[d] = [0, 0, 0]; S.evo[d] = { p: 0, s: 0 }; }
+  for (let d = 1; d <= 26; d++) { if (!keep.includes(d)) S.res[d] = Z(); S.tot[d] = Z(); S.own[d] = noProds(d); S.du[d] = [0, 0, 0]; S.evo[d] = { p: 0, s: 0 }; }
   if (!has('keepup')) S.up = {};
   S.chn.forEach(c => { c.b = 0; c.p = 0; }); S.buffs = []; S.runClicks = 0; S.runT = 0;
   const st = D.log(g('start')); if (g('start')) S.res[1] = st;
