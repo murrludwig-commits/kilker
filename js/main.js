@@ -25,7 +25,7 @@ function applyUniverse() { // Atmosphäre des aktuellen Universums
   C.setPalette(p); document.querySelector('meta[name=theme-color]').content = p.bg;
 }
 function draw() {
-  applyUniverse(); C.setStage(C.stageOf(G.S.unl));
+  applyUniverse(); C.setStage(C.stageOf(G.S.unl)); C.setPlants(G.S.own[1]);
   vTop.render(top, topKey()); vNav.render(nav, 'n'); vCore.render(coreInfo, coreKey());
   const P = PAGES[ui.page], a = document.activeElement;
   if (a?.matches?.('#page select, #page input') && vPage.key !== null && vPage.key !== P.key()) { if (a.id !== 'mech') return vPage.update(); }

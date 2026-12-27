@@ -24,6 +24,7 @@ const dot = (x, X, Y, r, c, a = 1) => { x.globalAlpha = a; x.globalCompositeOper
 
 const seeded = n => () => (n = (n * 16807) % 2147483647) / 2147483647;
 const R1 = seeded(4242);
+let massNow = 0; const mass = () => massNow; // Summe aller Urenergie-Anlagen, gestaucht
 const cloud = Array.from({ length: 70 }, () => ({ a: R1() * TAU, r: .2 + R1() * .75, s: .3 + R1() * .9, k: R1(), z: R1() * TAU }));
 const gal = Array.from({ length: 620 }, (_, i) => { const r = R1() ** .7, arm = i % 3; return { r, a: arm * TAU / 3 + r * 4.6 + (R1() - .5) * (.9 - r * .5), y: (R1() - .5) * .06, s: .012 + R1() * .035, k: R1() }; });
 const web = Array.from({ length: 64 }, () => { const u = R1() * 2 - 1, t = R1() * TAU, s = Math.sqrt(1 - u * u); return [s * Math.cos(t), u, s * Math.sin(t)]; });
@@ -38,7 +39,8 @@ const DRAW = [
     for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + t * .25, l = R * (.45 + .2 * Math.sin(t * 2.3 + i * 1.7)); x.globalAlpha = .55; x.strokeStyle = i % 2 ? coreCol : coreCol2; x.lineWidth = R * .018; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(Math.cos(a + .35) * l * .6, Math.sin(a + .35) * l * .6, Math.cos(a) * l, Math.sin(a) * l); x.stroke(); }
     dot(x, 0, 0, R * (.62 + .04 * Math.sin(t * 3)), coreCol); dot(x, 0, 0, R * .3, '#ffffff');
   },
-  (x, R, t) => { for (const p of cloud) { const a = p.a + t * p.s * .5, r = p.r * R * (.75 + .12 * Math.sin(t + p.z)); dot(x, Math.cos(a) * r, Math.sin(a) * r * .8, R * (.05 + p.k * .09), p.k > .5 ? coreCol : coreCol2, .9); } dot(x, 0, 0, R * .42, coreCol, .9); },
+  (x, R, t) => { const m = mass(), n = Math.min(70, 16 + m * 1.1), W = .62 + Math.min(.42, m * .008); for (let i = 0; i < n; i++) { const p = cloud[i], a = p.a + t * p.s * (.4 + m * .008), r = p.r * R * (W + .1 * Math.sin(t + p.z)); // wächst und wirbelt mit jeder Anlage
+    dot(x, Math.cos(a) * r, Math.sin(a) * r * .8, R * (.05 + p.k * .09), p.k > .5 ? coreCol : coreCol2, .9); } dot(x, 0, 0, R * .42, coreCol, .9); },
   (x, R, t) => { // Atom
     for (let i = 0; i < 3; i++) { const rot = i * Math.PI / 3 + t * .08; x.globalAlpha = .6; ringP(x, R * .88, R * .32, rot, R * .014, coreCol); const a = t * (1.5 + i * .3) + i * 2, px = Math.cos(a) * R * .88, py = Math.sin(a) * R * .32; for (let j = 0; j < 16; j++) { const b = a - j * .055, X = Math.cos(b) * R * .88, Y = Math.sin(b) * R * .32; dot(x, X * Math.cos(rot) - Y * Math.sin(rot), X * Math.sin(rot) + Y * Math.cos(rot), R * (.13 - j * .006), '#9fe8ff', 1 - j / 16); } }
     for (let i = 0; i < 12; i++) { const a = i * 2.4 + t * .2, r = R * .15 * Math.sqrt(i) / 1.9; x.save(); x.translate(Math.cos(a) * r, Math.sin(a) * r); x.globalAlpha = 1; ball(x, R * .105, [[0, '#fff'], [.35, i % 2 ? coreCol : coreCol2], [1, i % 2 ? '#7a4a10' : '#6b1a2c']]); x.restore(); }
@@ -106,8 +108,8 @@ function resize() {
   stars = Array.from({ length: n }, () => { const d = Math.random() ** 3; return { x: Math.random(), y: Math.random(), r: .5 + d * 1.6, d: .15 + d, z: rnd(TAU), c: ['#ffffff', '#cfe4ff', '#ffe9c2', '#ffd0d0'][Math.random() * 4 | 0] }; });
   if (pal) makeNebula();
 }
-function sizeCore() { const b = cv.getBoundingClientRect(); if (!b.width) { CW = 0; return; } dprC = Math.min(q > 1 ? 2 : 1.5, devicePixelRatio || 1); CW = b.width; CH = b.height; cv.width = CW * dprC; cv.height = CH * dprC; }
-export function init(bgEl, coreEl) { bg = bgEl; cv = coreEl; bx = bg.getContext('2d', { alpha: false }); GLV.init(document.getElementById('coregl')); cx = cv.getContext('2d'); addEventListener('resize', resize); new ResizeObserver(sizeCore).observe(cv); resize(); requestAnimationFrame(frame); }
+function sizeCore() { const b = cv.getBoundingClientRect(); if (!b.width) { CW = 0; return; } dprC = Math.min(q > 1 ? 2 : 1.5, devicePixelRatio || 1); CW = b.width; CH = b.height; cv.width = CW * dprC; cv.height = CH * dprC; if (pc) { pc.width = cv.width; pc.height = cv.height; } }
+export function init(bgEl, coreEl) { bg = bgEl; cv = coreEl; bx = bg.getContext('2d', { alpha: false }); GLV.init(document.getElementById('coregl')); cx = cv.getContext('2d'); pc = document.getElementById('coreplant'); px = pc?.getContext('2d'); addEventListener('resize', resize); new ResizeObserver(sizeCore).observe(cv); resize(); requestAnimationFrame(frame); }
 export function setPalette(p) { pal = p; coreCol = p.a; coreCol2 = p.b; GLV.colors(p.a, p.b); if (bg) makeNebula(); }
 export function setQuality(v) { q = v; if (!v) GLV.clear(); resize(); sizeCore(); }
 export const setStage = s => { if (s !== stage) { prev = stage; stage = s; tr = CW && !reduce.matches ? 0 : 1; } };
@@ -119,6 +121,37 @@ export function hit(px, py, text, crit) {
   if (text) { floats.push({ x: x + rnd(18, -18), y: y - 12, l: 1, text, crit }); if (floats.length > 24) floats.shift(); }
 }
 export function burst(n = 60) { waves.push(0); for (let i = 0; i < n * q / 2; i++) { const a = rnd(TAU), v = rnd(420, 90); parts.push({ x: CW / 2, y: CH / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: rnd(1.5, .6), m: 1.5, r: rnd(14, 5), c: i % 2 ? coreCol : coreCol2 }); } }
+
+// Die fünf Urenergie-Anlagen leben sichtbar im Kern: mehr Stück, mehr davon. Ein Kauf lässt sie aufleuchten
+let pc = null, px = null;
+const plants = [0, 0, 0, 0, 0], flash = [0, 0, 0, 0, 0]; let shown = false;
+export function setPlants(own) { for (let i = 0; i < 5; i++) { if (shown && own[i] > plants[i] && flash[i] < .4) flash[i] = 1; plants[i] = own[i]; } shown = true; const to = plants.reduce((a, n) => a + many(n, 14), 0); massNow += (to - massNow) * .25; }
+const many = (n, max) => (n <= 0 ? 0 : Math.min(max, n <= 5 ? n : 5 + Math.floor(Math.log2(n / 5) * 2.2)));
+const wave = (x, r, amp, k, ph) => { x.beginPath(); for (let i = 0; i <= 72; i++) { const a = i / 72 * TAU, d = r + Math.sin(a * k + ph) * amp; x.lineTo(Math.cos(a) * d, Math.sin(a) * d); } x.closePath(); x.stroke(); };
+const beam = (x, c, w, a, path) => { x.strokeStyle = c; for (const [m, b] of [[6, .1], [2.6, .24], [1, .95]]) { x.lineWidth = w * m; x.globalAlpha = Math.min(1, a * b); path(); } };
+function drawPlants(x, R, t, small) { // small: Kern ist noch Funke oder Wolke
+  const low = q < 1 ? .5 : 1; x.lineJoin = x.lineCap = 'round'; x.globalCompositeOperation = 'lighter';
+  const [spark, field, reac, plasma, bang] = [many(plants[0], 26), many(plants[1], 14), many(plants[2], 14), many(plants[3], 14), many(plants[4], 14)];
+  if (bang) { // Urknallkammer: weiche Druckwellen aus der Mitte
+    for (let j = 0; j < 2; j++) { const u = (t * .3 + j / 2) % 1, r = R * (.15 + u * .85), g = x.createRadialGradient(0, 0, r * .72, 0, 0, r), a = (1 - u) ** 1.5 * (.16 + bang * .02 + flash[4] * .4); g.addColorStop(0, 'rgba(255,240,205,0)'); g.addColorStop(.85, `rgba(255,232,190,${a})`); g.addColorStop(1, 'rgba(255,220,170,0)'); x.globalAlpha = 1; x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fill(); }
+    dot(x, 0, 0, R * (small ? .3 + bang * .025 : .18 + bang * .012) * (1 + .08 * Math.sin(t * 4) + flash[4] * .8), '#ffeec2', small ? .8 : .5);
+  }
+  x.globalCompositeOperation = 'lighter';
+  for (let j = 0, n = Math.ceil(field / 7); j < n; j++) beam(x, '#58d0ff', R * .007, .24 + field * .018 + flash[1] * .6, () => wave(x, R * (.66 + j * .12), R * (.014 + field * .0016 + flash[1] * .03), 6 + j * 3, t * (1.4 + j * .4) * (j % 2 ? -1 : 1))); // Quantenfeld: schwingende Hülle
+  for (let j = 0, n = Math.ceil(reac / 7); j < n; j++) { // Nullpunktreaktor: Ring aus Leuchtzellen
+    const cells = 3 + Math.min(9, reac), r = R * (.58 + j * .27), o = t * .35 * (j % 2 ? -1 : 1); for (let i = 0; i < cells; i++) { const a = o + i / cells * TAU, b = .55 + .45 * Math.sin(t * 3 - i * 1.3); x.globalCompositeOperation = 'lighter'; beam(x, coreCol, R * .02, b * (.5 + flash[2] * .6), () => { x.beginPath(); x.arc(0, 0, r, a, a + TAU / cells * .55); x.stroke(); }); }
+  }
+  for (let i = 0, n = Math.ceil(plasma * .6 * low); i < n; i++) { // Plasmakern: zuckende Blitze
+    const f = Math.floor(t * 6 + i * 1.7), life = (t * 6 + i * 1.7) % 1, h = z => { const v = Math.sin(f * 12.9898 + i * 78.233 + z * 37.719) * 43758.5453; return v - Math.floor(v); }; if (h(0) > .6 + flash[3]) continue;
+    const a = i / n * TAU + (h(1) - .5) * 1.2, P = []; let b = a; for (let k = 0; k <= 11; k++) { b += (h(k + 2) - .5) * .2; const r = R * (.12 + k * .068); P.push([Math.cos(b) * r, Math.sin(b) * r]); }
+    beam(x, i % 2 ? '#ff7ad0' : '#b48cff', R * .009, (1 - life * .6) * (.7 + flash[3] * .3), () => { x.beginPath(); for (const p of P) x.lineTo(p[0], p[1]); x.stroke(); });
+  }
+  for (let i = 0, n = Math.ceil(spark * low); i < n; i++) { // Vakuumfunken: kreisende Lichter mit Schweif
+    const r = R * (.42 + .5 * ((i * .618) % 1)), w = (.7 + (i % 4) * .16) * (i % 2 ? 1 : -1), e = .5 + .4 * ((i * .37) % 1), th = i * 1.1; // jede Bahn ist anders geneigt
+    for (let k = 0; k < 7; k++) { const a = i * 2.4 + t * w - k * .065 * Math.sign(w), X = Math.cos(a) * r, Y = Math.sin(a) * r * e; dot(x, X * Math.cos(th) - Y * Math.sin(th), X * Math.sin(th) + Y * Math.cos(th), R * (.075 - k * .008) * (1 + flash[0] * .8), k ? coreCol : '#ffffff', .9 - k * .12); }
+  }
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+}
 
 const GLS = new Set([0, 4, 5, 6, 7, 8, 9, 10, 11]); // diese Stufen zeichnet der Shader vollständig
 let last = 0, skip = 0, spr = 1, sprV = 0, heat = 0, prev = 0, tr = 1, mx = 0, my = 0, tx = 0, ty = 0, orbit = [];
@@ -148,6 +181,8 @@ function frame(now) {
   if (gl) GLV.draw(CW, CH, Math.min(1.6, dprC), { t, scale: k, heat, pulse, stage: show, mx, my }, dt);
   x.setTransform(dprC, 0, 0, dprC, 0, 0); x.clearRect(0, 0, CW, CH);
   if (!gl || !GLS.has(show)) { x.save(); x.translate(CW / 2 + mx * R * .05, CH / 2 + my * R * .05); x.scale(k, k); DRAW[show](x, R, t); x.restore(); x.globalAlpha = 1; }
+  for (let i = 0; i < 5; i++) flash[i] = Math.max(0, flash[i] - dt * 1.3);
+  if (px) { px.setTransform(dprC, 0, 0, dprC, 0, 0); px.clearRect(0, 0, CW, CH); if (plants.some(Boolean) && ts > .2) { px.save(); px.translate(CW / 2 + mx * R * .05, CH / 2 + my * R * .05); px.scale(k, k); drawPlants(px, R, t, show < 2); px.restore(); } }
   if (white) dot(x, CW / 2, CH / 2, R * (.5 + white * 1.3), '#ffffff', white);
   let o = 0; for (const p of orbit) { p.l += dt / p.d; if (p.l >= 1) { pulse = Math.max(pulse, .5); continue; } const u = p.l, e = u * u, w = Math.sin(u * Math.PI); for (let j = 0; j < 3; j++) { const f = Math.max(0, e - j * .03); dot(x, p.x + (CW / 2 - p.x) * f + p.sx * w, p.y + (CH / 2 - p.y) * f + p.sy * w, 8 - j * 2, coreCol, .9 - j * .25); } orbit[o++] = p; } orbit.length = o;
   waves = waves.map(w => w + dt * 1.3).filter(w => w < 1); for (const w of waves) { x.globalAlpha = 1 - w; x.strokeStyle = coreCol; x.lineWidth = 6 * (1 - w); x.beginPath(); x.arc(CW / 2, CH / 2, R * (.5 + w * 1.6), 0, TAU); x.stroke(); }
