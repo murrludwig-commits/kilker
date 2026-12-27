@@ -220,3 +220,8 @@ test('Universen: Zurückreisen und eigene Regel, Aufholen nach Reset, Speichern 
   s.ct.run = 1; s.x.pk = 9999; G.recalc(); const a = G.speed; s.x.pk = 0; G.recalc(); assert.ok(Math.abs(a / G.speed - 3) < 1e-6);
   s.x.sol = [{ t: 1, l: 3, n: 'Test' }]; s.x.el.push(5); s.x.pick.off = [1, 2, 3]; s.x.exp[1] = { i: 2, end: 99 }; const v = SV.revive(JSON.stringify(s)); assert.deepEqual([v.x.sol, v.x.el, v.x.pick.off, v.x.exp], [s.x.sol, s.x.el, s.x.pick.off, s.x.exp]); const o = JSON.parse(JSON.stringify(G.fresh())); delete o.x; assert.ok(SV.revive(JSON.stringify(o)).x.bank);
 });
+test('Alles kaufen: jede Seite kauft, was geht, und lässt Entscheidungen offen', () => {
+  const s = reset(s => { s.ct.rb = 5; s.ct.pr = 3; s.pr = 1; s.rb = s.rbt = 1e7; s.ap = 9; s.x.bank.coins = 200; s.uc = { 1: D.log(9) }; for (const a of AREAS) { s.unl[a.id] = 1; s.own[a.id][0] = 5; give(s, a.id, a.id === 1 ? 40 : 12); } s.x.sol = [{ t: 0, l: 1, n: 'A' }, { t: 1, l: 4, n: 'B' }]; }); s.asc = 1;
+  for (const [k, v] of [['relic'], ['bank'], ['home'], ['rs'], ['mach'], ['auto'], ['sol'], ['exp', 1], ['borse'], ['rt'], ['at'], ['uni', 1]]) { assert.ok(K.ALL[k](v), k); G.recalc(); } for (const a of AREAS) give(s, a.id, a.id === 1 ? 60 : 14); assert.ok(K.ALL.prod(2)); assert.ok(K.ALL.dept()); s.x.bank.coins = 200; assert.ok(K.ALL.shop() > 3);
+  assert.ok(!s.rt.b5 && !s.rt.b6 && !s.rt.k6 && !s.rt.k7, 'Entweder-oder bleibt frei'); assert.ok(s.rb >= 0 && s.x.bank.coins >= 0 && AREAS.every(a => s.res[a.id].log10() >= -Infinity && !Number.isNaN(s.res[a.id].log10()))); assert.equal(s.x.sol[0].l >= 4, true); assert.equal(s.x.rq.length, G.RQ_MAX); assert.equal(K.ALL.rt(), 0);
+});

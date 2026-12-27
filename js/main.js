@@ -81,6 +81,12 @@ const A = {
   ptype: i => { P2.u2.ptype = +i; }, planet: () => { const ok = K.addPlanet(P2.u2.ptype, $('#pname')?.value.trim()); if (ok) { toast('Eine neue Welt ist entstanden', 'gold'); SFX.play('open'); } return ok; }, grow: i => K.growPlanet(+i), adopt: i => { const ok = K.adopt(+i, $('#petname')?.value.trim() || ''); if (ok) { SFX.play('pet'); toast(`${G.S.x.pet.name} gehört jetzt zu dir`, 'gold'); } return ok; }, feed: () => { const ok = K.feed(); if (ok) SFX.play('pet'); return ok; }, hug: () => { const ok = K.hug(); if (ok) { SFX.play('pet'); C.burst(20); } return ok; },
   lexc: i => { P2.u2.lex = +i; }, theme: i => { G.S.set.theme = +i; if (++G.S.x.theme >= 5) G.secret(26); applySettings(); applyUniverse(); redraw(); },
   hq: k => { ui.hq = k; }, sk: (k, i) => { ui.sks = [+k, +i, G.S.sk.s]; const t = G.skTop(), r = G.buySk(+k, +i); if (r && G.skTop() > t) { ui.skv = null; toast(`Bahn ${G.skTop() + 1} geöffnet`, 'gold'); C.burst(24); SFX.play('mile'); } return r; },
+  all: (k, v) => {
+    const n = K.ALL[k](v); if (!n) { toast('Dafür reichen die Mittel noch nicht'); return false; }
+    if (k === 'relic') { n.at = Date.now(); ui.pull = n; toast(`${fmtInt(n.k)} Relikte gezogen`, 'gold'); gift({ list: n.list.filter(x => x.neu).slice(0, 2) }); return n.k; }
+    if (k === 'exp') { const c = n.got.reduce((a, l) => a + l.coins, 0), rl = n.got.reduce((a, l) => a + l.r.k, 0); toast(`${n.got.length ? `Beute geholt: ${rl} Relikte, ${c} Münzen. ` : ''}${n.n ? `${n.n} ${n.n === 1 ? 'Schiff' : 'Schiffe'} unterwegs` : ''}`, n.got.length ? 'gold' : ''); return n.n || n.got.length; }
+    toast({ rs: `${n} Forschungen eingereiht`, auto: `${n} Automaten freigeschaltet`, bank: 'Festgeld angelegt', sol: `${n} Mal gewachsen`, rt: `${n} Stufen im Baum gekauft`, at: `${n} Stufen im Baum gekauft` }[k] || `${fmtInt(n)} Käufe erledigt`, 'gold'); C.burst(30); return n;
+  },
   skall: () => { const n = G.runSk(); ui.skv = null; toast(n ? fmtInt(n) + ' Stufen gekauft' : 'Dafür reicht die Urenergie noch nicht'); return n; }, skv: v => { ui.skv = skHiNow() + +v; if (ui.skv >= G.skTop()) ui.skv = null; },
   gild: id => { const r = G.gild(id); if (r) { C.burst(60); toast('Vergoldet: Das Feld wirkt jetzt doppelt', 'gold'); } return r; }, tg: k => { G.S.tg[k] ^= 1; }, mem: id => G.setMem(id),
   fav: i => dialog(DEPTS[0].prods[i] + ' als Lieblingsanlage?', '<p>Sie produziert ab jetzt zehnfach. Du kannst nur dieses eine Mal wählen, auch nach Prestige und Aufstieg bleibt es dabei.</p>', [['Abbrechen', null], ['Für immer wählen', () => { G.setFav(+i); G.recalc(); redraw(); C.burst(80); }, 'hot']]),
@@ -108,8 +114,8 @@ const A = {
 const gift = r => { for (const f of (r?.list || []).slice(0, 3)) FX.relicCard(RELICS[f.id]); if (r) SFX.play('relic', 4); };
 function adopt(o, label) { SV.adopt(o, label); refresh(); toast('Spielstand geladen'); }
 function refresh() { palU = ''; ui.uni = 0; ui.dept = 1; ui.pull = null; clearOrb(); applySettings(); vTop.key = vCore.key = null; ui.sks = ui.skv = null; petKey = ''; last = Date.now(); redraw(); }
-const HUE = { buy: 46, sk: 95, skall: 95, du: 175, mgr: 205, rs: 200, mc: 215, um: 280, tech: 300, nbuy: 160, gild: 48, draw: 320, evo: 130, g: 20, dep: 50, loan: 5, trade: 120, shop: 48, planet: 265, grow: 265, feed: 340, hug: 340, mega: 30, pair: 60, choose: 285 }; // Farbe je Kaufart
-const FEEL = new Set(['g', 'dep', 'loan', 'trade', 'shop', 'planet', 'grow', 'feed', 'hug', 'mega', 'pair', 'choose', 'land', 'send', 'buy', 'sk', 'skall', 'gild', 'du', 'mgr', 'rs', 'mc', 'um', 'tech', 'nbuy', 'autou', 'draw', 'evo', 'claim', 'fuse', 'chain']); // Käufe mit sichtbarer Rückmeldung
+const HUE = { buy: 46, sk: 95, skall: 95, all: 46, du: 175, mgr: 205, rs: 200, mc: 215, um: 280, tech: 300, nbuy: 160, gild: 48, draw: 320, evo: 130, g: 20, dep: 50, loan: 5, trade: 120, shop: 48, planet: 265, grow: 265, feed: 340, hug: 340, mega: 30, pair: 60, choose: 285 }; // Farbe je Kaufart
+const FEEL = new Set(['all', 'g', 'dep', 'loan', 'trade', 'shop', 'planet', 'grow', 'feed', 'hug', 'mega', 'pair', 'choose', 'land', 'send', 'buy', 'sk', 'skall', 'gild', 'du', 'mgr', 'rs', 'mc', 'um', 'tech', 'nbuy', 'autou', 'draw', 'evo', 'claim', 'fuse', 'chain']); // Käufe mit sichtbarer Rückmeldung
 function act(str, el) {
   const [n, ...a] = str.split('|'), feel = FEEL.has(n) && el?.isConnected, box = feel && el.getBoundingClientRect(), v = A[n]?.(...a); G.recalc(); draw();
   if (!feel || v === false || v === 0) return;

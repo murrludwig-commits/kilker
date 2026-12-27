@@ -6,6 +6,7 @@ import { AREAS } from './data/departments.js';
 import { RELICS, RARITIES, BY_RARITY } from './data/relics.js';
 import { MACHINES } from './data/upgrades.js';
 import { universe } from './data/universes.js';
+import { R_NODES } from './data/trees.js';
 import { ACHS, MEDALS } from './data/goals.js';
 import * as E from './data/extras.js';
 const S = () => G.S, x = () => G.S.x, now = () => G.S.t, rnd = n => Math.floor(Math.random() * n), lg = Math.log10;
@@ -229,3 +230,26 @@ X.reset.push(kind => { // vor dem Zurücksetzen
 });
 X.after.push(kind => { if (kind === 'pr') { offer(); } for (const d in x().mgr) if (!S().mgr[d]) delete x().mgr[d]; if (G.has('keeprs')) return; });
 export const track = () => { rec('rbBig', S().rb); rec('streak', G.heat.streak); if (S().deep >= 19) G.secret(16); const h = new Date().getHours(); if (h === 3) G.secret(23); const [a, b] = lexCount(); if (a * 2 >= b) G.secret(25); };
+
+// ───────── Alles kaufen: je Seite ein Knopf, das Billigste zuerst. Gibt die Zahl der Käufe zurück
+const plants = d => { let n = 0; for (const sh of [.3, .95]) for (let t = S().own[d].length - 1; t >= 0; t--) n += G.buyProd(d, t, 'max', sh); return n; };
+const fineAll = d => { let n = 0; for (let i = 0; i < 3; i++) n += G.buyDu(d, i, 'max', .5); const e = S().evo[d]; while ((e.p || d === 1) && G.evolve(d, e.p || 1)) n++; return n; }; // den Evolutionspfad wählst du selbst
+function treeAll(k) { // Entweder-oder-Felder bleiben dir überlassen
+  let n = 0; for (; n < 3000; n++) { let b = null, c = Infinity; for (const q of G.TREES[k][0]) { if (q.alt && !S()[k][q.id]) continue; const s = G.nodeState(k, q); if (s.ok && s.cost < c) { c = s.cost; b = q; } } if (!b || !G.buyNode(k, b.id)) break; G.recalc(); } return n;
+}
+export const ALL = {
+  home: () => { let n = 0; for (const a of AREAS) if (G.active(a.id)) n += plants(a.id); return n + G.runSk(); },
+  dept: () => { let n = 0; for (const a of AREAS) if (G.active(a.id)) { if (!S().mgr[a.id] && G.hireMgr(a.id)) n++; n += fineAll(a.id) + plants(a.id); } return n; },
+  prod: d => (G.active(+d) ? fineAll(+d) + plants(+d) : 0),
+  mach: () => { let n = 0; if (!S().unl[7]) return 0; MACHINES.forEach((m, i) => { const k = G.maxBuy(1.5, .045, S().mb[m.id], S().res[7].log10() - lg(MACHINES.length - i)); if (k > 0) n += G.buyMachine(m.id, k); }); for (const m of MACHINES) n += G.fuse(m.id); return n; },
+  auto: () => G.AUTOS.reduce((n, a) => n + (G.unlockAuto(a.id) ? 1 : 0), 0),
+  rs: () => { let n = 0; for (; n < G.RQ_MAX; n++) { let b = null, c = Infinity; for (const id in R_NODES) { const s = G.rsState(id); if (s.ok && s.cost < c) { c = s.cost; b = id; } } if (!b || !G.buyRs(b)) break; } return n; },
+  relic: () => { const out = {}; let k = 0, refund = 0; for (const c of [0, 1, 2]) { const r = G.chestOpen(c) && G.chestMax(c) > 0 && G.draw(c, 'max'); if (!r) continue; k += r.k; refund += r.refund; for (const q of r.list) { const o = out[q.id] ||= { id: q.id, k: 0, neu: false }; o.k += q.k; o.neu ||= q.neu; } } return k ? { k, refund, list: Object.values(out).sort((a, b) => RELICS[b.id].r - RELICS[a.id].r) } : 0; },
+  sol: () => { let n = 0; for (; n < 500; n++) { const L = x().sol; if (!L.length) break; const i = L.reduce((a, p, j) => (p.l < L[a].l ? j : a), 0); if (!growPlanet(i)) break; } return n; },
+  exp: i => { let n = 0; const got = []; for (let s = 0; s < ships(); s++) { const l = land(s); if (l) got.push(l); if (send(s, +i)) n++; } return n || got.length ? { n, got } : 0; },
+  bank: () => E.TERMS.reduce((n, _, i) => { const d = x().bank.dep.find(q => q.i === i); if (d && d.end <= now() && withdraw(i)) n++; return n; }, 0) + [2, 1, 0].reduce((n, i) => n + (deposit(i) ? 1 : 0), 0),
+  shop: () => { let n = 0; while (n < 200 && shop(0)) n++; return n; },
+  borse: () => { let n = 0; const st = x().bank.st; [0, 1, 2].sort((a, b) => st[b].p - st[a].p).forEach((i, k) => { n += trade(i, Math.floor(x().bank.coins / (3 - k) / st[i].p)); }); return n; },
+  rt: () => treeAll('rt'), at: () => treeAll('at'),
+  uni: u => { u = +u; let n = 0; if (!G.uniOpen()) return 0; for (let go = true; go && n < 500;) { go = false; let b = -1, c = Infinity; for (let i = 0; i < 6; i++) { const s = G.techState(u, i); if (s.ok && s.cost < c) { c = s.cost; b = i; } } if (b >= 0 && G.buyTech(u, b)) { n++; go = true; } } for (let i = 3; i >= 0; i--) n += G.buyUm(u, i, 'max'); return n; },
+};
