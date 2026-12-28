@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>NEXUS INFINITY</title>
+<meta name="claude:search" content="Ein 2D-Aufbauspiel in Vogelperspektive auf Deutsch: Eine kleine Drohne erwacht in einer zerstörten Welt und baut daraus Industrie, Städte, Kolonien und Galaxien. Man sammelt Rohstoffe, verbindet Lager- und Energienetze, forscht und automatisiert. Dunkles Kontrollzentrum über einer gemalten Karte; verwandt mit Factory-, Idle- und Weltraum-Aufbauspielen.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1222">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="world" aria-label="Spielwelt"></canvas>
+
+<div id="hud" hidden>
+  <header id="top">
+    <div id="pins" aria-label="Wichtige Bestände"></div>
+    <div id="clock">
+      <button id="bPause" data-a="speed" data-v="0" aria-label="Pause">❚❚</button><button data-a="speed" data-v="1" aria-label="Normales Tempo">1×</button><button data-a="speed" data-v="2" aria-label="Doppeltes Tempo">2×</button><button data-a="speed" data-v="4" aria-label="Vierfaches Tempo">4×</button>
+    </div>
+  </header>
+  <nav id="nav" aria-label="Kontrollzentrum"></nav>
+  <button id="goal" data-a="open" data-v="ziele"></button>
+  <button id="alarm" data-a="open" data-v="wirtschaft" hidden></button>
+  <div id="bagbar"></div>
+  <section id="panel" hidden aria-live="off"><div id="phead"><h2 id="ptitle"></h2><button data-a="close" aria-label="Schließen">✕</button></div><div id="pbody"><div id="pfix"></div><div id="pdyn"></div></div></section>
+  <div id="placer" hidden></div>
+  <div id="zoomer"><button data-a="zoom" data-v="1.35" aria-label="Näher">+</button><button data-a="zoom" data-v="0.74" aria-label="Weiter weg">−</button><button data-a="center" aria-label="Zur Drohne">◎</button></div>
+</div>
+<div id="toasts" role="status"></div>
+
+<main id="title">
+  <canvas id="poster" aria-hidden="true"></canvas>
+  <div id="tbox">
+    <h1>NEXUS INFINITY</h1>
+    <p>Aus dem Nichts entsteht ein unbegrenztes Universum.</p>
+    <div id="tmenu"></div>
+  </div>
+</main>
+<dialog id="dlg"></dialog>
+
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/cosmos.js"></script>
+<script src="js/missions.js"></script>
+<script src="js/art.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
