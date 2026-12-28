@@ -27,8 +27,10 @@ Die Simulation kennt keinen Browser und läuft in festen Schritten von 0,2 s. Ge
 
 ## Tests
 
-`npm test` prüft unter anderem Datenverweise, Erreichbarkeit aller Inhalte, Materialerhaltung, Speichern/Laden und spielt vier Welten von null bis zur ersten Siedlung durch.
+`npm test` (rund 20 Sekunden) prüft unter anderem Datenverweise, Erreichbarkeit aller Inhalte, Materialerhaltung, Speichern/Laden und spielt vier Welten von null bis zur ersten Siedlung durch. `tests/endspiel.test.js` spielt das gesamte Spiel bis zur vernetzten Galaxie und zahlt dabei alle Kosten (etwa 17 Spielstunden). Vereinfacht ist dort nur das Gelände: ergiebige Felder in Laufweite.
 
 ## Stand gegenüber dem Master-Prompt
 
-Grundlage waren die Seiten 1 bis 15 (der Text brach auf Seite 15 ab). Leben, Raumfahrt, Kolonien und Galaxien sind in einer ersten Fassung enthalten. Noch nicht umgesetzt aus den Seiten 1 bis 15: freie Platzierung abseits des Rasters, eigene Zugriffsrechte je Lager, chemischer Abbau und Weltraumabbau als eigene Anlagen, hunderte Gebäudetypen (derzeit 69).
+Grundlage sind die Seiten 1 bis 15 (der Text brach auf Seite 15 ab); deren Punkte sind umgesetzt. Leben, Raumfahrt, Kolonien und Galaxien sind nach der Vision auf Seite 1 frei gestaltet, weil die Seiten 16 bis 40 nicht vorlagen.
+
+82 Grundgebäude ergeben mit den Bauarten kompakt, groß, sparsam und Hochleistung 275 baubare Gebäudetypen. Die Bauarten entstehen automatisch aus `NX.VAR` in `data.js`.

@@ -20,7 +20,7 @@ class Game {
   }
   static fresh(seed, name = 'Neue Welt') {
     return { v: NX.VERSION, name, seed: seed | 0, t: 100, played: 0, created: Date.now(), saved: Date.now(), uid: 1, pl: { x: .5, y: .5, bag: {}, tool: 0 }, b: [], dep: {}, fog: [], ruins: {},
-      rp: 0, tech: {}, inf: {}, cur: null, prog: 0, queue: [], pop: 0, mi: 0, contract: null, contracts: 0, limit: {}, stat: { hand: 0, built: 0, made: {}, rp: 0, ruins: 0, probes: 0 }, seen: {}, lore: [], cos: { gal: 0, bonus: 0, sys: {}, fl: [] } };
+      rp: 0, tech: {}, inf: {}, cur: null, prog: 0, queue: [], pop: 0, mi: 0, contract: null, contracts: 0, limit: {}, keep: {}, stat: { hand: 0, built: 0, made: {}, rp: 0, ruins: 0, probes: 0 }, seen: {}, lore: [], cos: { gal: 0, bonus: 0, sys: {}, fl: [] } };
   }
   static load(json) {
     const d = typeof json === 'string' ? JSON.parse(json) : json, f = Game.fresh(1);
@@ -63,10 +63,14 @@ class Game {
     const cx = n.x + BLD[n.k].w / 2, cy = n.y + BLD[n.k].h / 2, d = BLD[b.k];
     return Math.hypot(Math.max(b.x - cx, 0, cx - b.x - d.w), Math.max(b.y - cy, 0, cy - b.y - d.h));
   }
+  // Alle Felder, die eine Fläche berührt. Gebäude dürfen auch zwischen den Rasterlinien stehen (Viertelschritte).
+  tiles(x, y, d, m = 0) { const o = []; for (let j = Math.floor(y - m); j < y + d.h + m; j++) for (let i = Math.floor(x - m); i < x + d.w + m; i++) o.push(i + ',' + j); return o; }
+  over(x, y, d, m = 0) { const s = new Set(); for (const k of this.tiles(x, y, d, m)) for (const o of this.occ.get(k) || []) { const e = BLD[o.k]; if (o.x < x + d.w + m - 1e-6 && o.x + e.w > x - m + 1e-6 && o.y < y + d.h + m - 1e-6 && o.y + e.h > y - m + 1e-6) s.add(o); } return s; }
+  hit(x, y) { return (this.occ.get(Math.floor(x) + ',' + Math.floor(y)) || []).find(b => x >= b.x && y >= b.y && x < b.x + BLD[b.k].w && y < b.y + BLD[b.k].h); }
   rebuild() {
     this.dirty = false; const bs = this.s.b;
     this.occ.clear(); this.byId.clear();
-    for (const b of bs) { const d = BLD[b.k]; this.byId.set(b.i, b); for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) this.occ.set((b.x + i) + ',' + (b.y + j), b); }
+    for (const b of bs) { const d = BLD[b.k]; this.byId.set(b.i, b); for (const k of this.tiles(b.x, b.y, d)) { const l = this.occ.get(k); l ? l.push(b) : this.occ.set(k, [b]); } }
     const make = (key, field) => {
       const nodes = bs.filter(b => b.c >= 1 && BLD[b.k][key]), par = new Map(nodes.map(n => [n, n]));
       const find = n => { while (par.get(n) !== n) { par.set(n, par.get(par.get(n))); n = par.get(n); } return n; };
@@ -87,26 +91,28 @@ class Game {
     // Nachbarschaftsbonus gleicher Anlagen
     for (const b of bs) {
       const d = BLD[b.k]; b.adj = 0; if (!NX.isMachine(d)) continue;
-      const set = new Set(); for (let i = 0; i < d.w; i++) for (const yy of [b.y - 1, b.y + d.h]) { const o = this.occ.get((b.x + i) + ',' + yy); if (o && o.k === b.k) set.add(o); }
-      for (let j = 0; j < d.h; j++) for (const xx of [b.x - 1, b.x + d.w]) { const o = this.occ.get(xx + ',' + (b.y + j)); if (o && o.k === b.k) set.add(o); }
-      b.adj = Math.min(4, set.size);
+      let n = 0; for (const o of this.over(b.x, b.y, d, .3)) if (o !== b && o.k === b.k && ((o.x < b.x + d.w && o.x + d.w > b.x) || (o.y < b.y + d.h && o.y + d.h > b.y))) n++; // Kante an Kante, nicht über Eck
+      b.adj = Math.min(4, n);
     }
     for (const b of bs) { b.hap = 0; b.srv = false; }
     for (const p of bs) { if (p.c < 1) continue; const d = BLD[p.k]; if (d.happy) for (const b of bs) if (BLD[b.k].pop && this.dist(p, b) <= d.happy) b.hap = Math.min(.3, b.hap + .1); if (d.repair) for (const b of bs) if (this.dist(p, b) <= d.repair) b.srv = p; }
+    this.edu = Math.min(.25, bs.reduce((a, b) => a + (b.c >= 1 && BLD[b.k].school || 0), 0));
     this.adm = bs.some(b => BLD[b.k].admin && b.c >= 1) ? .1 : 0;
   }
 
   // ───── Lager
   capOf(h, r) { return Math.floor((BLD[h.k].cap?.[RES[r].cls] || 0) * (1 + .5 * ((h.l || 1) - 1)) * (1 + .15 * this.inf('infStore'))); }
-  accepts(h, r) { return !h.flt || h.flt.includes(RES[r].cat); }
-  stock(net, r) { let n = 0; if (net) for (const h of net.hubs) n += h.inv?.[r] || 0; return n; }
+  // Zugriffsrechte: rt 0 = frei, 1 = nur Annahme, 2 = nur Ausgabe, 3 = gesperrt; dn = Bereiche, die nichts entnehmen dürfen. Der Spieler darf immer.
+  may(h, who) { return !who || (h.rt !== 1 && h.rt !== 3 && !h.dn?.includes(who)); }
+  accepts(h, r) { if (h.rt > 1) return false; return !h.flt || h.flt.includes(RES[r].cat); }
+  stock(net, r, who) { let n = 0; if (net) for (const h of net.hubs) if (this.may(h, who)) n += h.inv?.[r] || 0; return who && this.s.keep[r] ? Math.max(0, n - this.s.keep[r]) : n; } // keep = Bauvorrat, den Anlagen nicht anrühren
   cap(net, r) { let n = 0; if (net) for (const h of net.hubs) if (this.accepts(h, r)) n += this.capOf(h, r); return n; }
   room(net, r) {
     let n = 0; if (net) for (const h of net.hubs) if (this.accepts(h, r)) n += Math.max(0, this.capOf(h, r) - (h.inv?.[r] || 0));
     const l = this.s.limit[r]; return l == null ? n : Math.max(0, Math.min(n, l - this.stock(net, r)));
   }
   put(net, r, n) { for (const h of net.hubs) { if (n <= 0) break; if (!this.accepts(h, r)) continue; h.inv ??= {}; const a = Math.min(n, this.capOf(h, r) - (h.inv[r] || 0)); if (a > 0) { h.inv[r] = (h.inv[r] || 0) + a; n -= a; this.s.seen[r] = 1; } } return n; }
-  take(net, r, n) { for (let i = net.hubs.length - 1; i >= 0 && n > 0; i--) { const h = net.hubs[i], a = Math.min(n, h.inv?.[r] || 0); if (a > 0) { h.inv[r] -= a; n -= a; } } return n; }
+  take(net, r, n, who) { for (let i = net.hubs.length - 1; i >= 0 && n > 0; i--) { const h = net.hubs[i]; if (!this.may(h, who)) continue; const a = Math.min(n, h.inv?.[r] || 0); if (a > 0) { h.inv[r] -= a; n -= a; } } return n; }
   total(r) { let n = this.s.pl.bag[r] || 0; for (const b of this.s.b) if (b.inv) n += b.inv[r] || 0; return n; }
   missing(cost) { const m = {}; for (const r in cost) { const d = cost[r] - this.total(r); if (d > 0) m[r] = Math.ceil(d); } return Object.keys(m).length ? m : null; }
   pay(cost) {
@@ -137,16 +143,17 @@ class Game {
     const d = BLD[k], e = [];
     if (!this.has(d.req)) e.push(`Forschung „${TECH[d.req].name}“ fehlt`);
     if (d.unique && !ign && this.s.b.some(b => b.k === k)) e.push('Kann nur einmal gebaut werden');
-    let wat = 0, mt = 0, occ = 0, fog = 0, soil = 0, gr = 0, ruin = 0;
-    for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) {
-      const t = this.world.at(x + i, y + j).t, o = this.occ.get((x + i) + ',' + (y + j));
-      if (t < 2) wat++; if (t === 6) mt++; if (o && o !== ign) occ++; if (t !== 3 && t !== 4) soil++; if (d.ground && t !== d.ground) gr++;
-      if (!this.seen(x + i, y + j)) fog++;
+    let wat = 0, mt = 0, fog = 0, soil = 0, gr = 0, ruin = 0;
+    const fx = Math.floor(x), fy = Math.floor(y), occ = [...this.over(x, y, d)].some(o => o !== ign); if (d.req2 && !this.has(d.req2)) e.push(`Forschung „${TECH[d.req2].name}“ fehlt`);
+    for (let j = fy; j < y + d.h; j++) for (let i = fx; i < x + d.w; i++) {
+      const t = this.world.at(i, j).t;
+      if (t < 2) wat++; if (t === 6) mt++; if (t !== 3 && t !== 4) soil++; if (d.ground && t !== d.ground) gr++;
+      if (!this.seen(i, j)) fog++;
     }
     for (const r of this.world.ruinsIn(x - 1, y - 1, x + d.w, y + d.h)) if (!this.s.ruins[r.key] && r.x >= x - 1 && r.x <= x + d.w - 1 && r.y >= y - 1 && r.y <= y + d.h - 1) ruin++;
     if (fog) e.push('Gebiet noch unerforscht'); if (wat) e.push('Steht im Wasser'); if (mt) e.push('Gebirge ist zu steil'); if (occ) e.push('Platz ist belegt'); if (ruin) e.push('Hier liegt eine Ruine. Durchsuche sie zuerst');
     if (d.soil && soil) e.push('Braucht fruchtbaren Boden (Ebene oder Wald)'); if (gr) e.push(`Nur auf ${NX.TERRAIN[d.ground].name} möglich`);
-    if (d.near === 'water') { let ok = 0; for (let j = -2; j < d.h + 2 && !ok; j++) for (let i = -2; i < d.w + 2; i++) if (this.world.at(x + i, y + j).t < 2) { ok = 1; break; } if (!ok) e.push('Kein Wasser in Reichweite (2 Felder)'); }
+    if (d.near === 'water') { let ok = 0; for (let j = -2; j < d.h + 2 && !ok; j++) for (let i = -2; i < d.w + 2; i++) if (this.world.at(fx + i, fy + j).t < 2) { ok = 1; break; } if (!ok) e.push('Kein Wasser in Reichweite (2 Felder)'); }
     const warn = [];
     if (!e.length) {
       const g = { k, x, y }, cover = (key) => this.s.b.some(b => b !== ign && b.c >= 1 && BLD[b.k][key] && this.dist(b, g) <= BLD[b.k][key]);
@@ -199,11 +206,11 @@ class Game {
 
   // ───── Leistungswerte eines Gebäudes
   stats(b) {
-    const d = BLD[b.k], lv = b.l || 1; let sp = 1 + .35 * (lv - 1), en = 1 + .25 * (lv - 1), yl = 1, wr = 1;
+    const d = BLD[b.k], lv = b.l || 1; let sp = (d.spd || 1) * (1 + .35 * (lv - 1)), en = 1 + .25 * (lv - 1), yl = 1, wr = 1;
     for (const m of b.mod || []) { if (m === 'modSpeed') { sp *= 1.4; en *= 1.5; } if (m === 'modEff') { en *= .65; wr *= .5; } if (m === 'modYield') { yl += .2; sp *= .85; } }
     sp *= (1 + (b.adj || 0) * .05) * (1 + this.adm) * (1 + this.work.bonus) * (1 + this.s.cos.bonus);
     if (d.mine) sp *= 1 + .1 * this.inf('infMine'); else if (d.recs.length) sp *= 1 + .06 * this.inf('infSpeed');
-    if (d.cat === 'forschung') yl *= 1 + .1 * this.inf('infLab');
+    if (d.cat === 'forschung') yl *= (1 + .1 * this.inf('infLab')) * (1 + (this.edu || 0));
     return { sp, en, yl, wr };
   }
   wearF(b) { return b.co >= 50 ? 1 : .4 + .6 * b.co / 50; }
@@ -228,20 +235,25 @@ class Game {
     for (const n of this.gnets) this.power(n, dt);
     // 3. Fortschritt
     for (const b of bs) if (b.c >= 1 && NX.isMachine(BLD[b.k])) this.advance(b, BLD[b.k], dt);
-    for (const b of bs) { const d = BLD[b.k]; if (b.c < 1 || NX.isMachine(d) || d.gen || d.pop || d.repair) continue; if (d.use) { const f = this.powF(b, d); b.st = !b.on ? 'off' : f < .05 ? 'power' : f < .95 ? 'low' : 'ok'; b.act = f > .5; } else { b.st = 'ok'; b.act = true; } }
+    for (const b of bs) { const d = BLD[b.k]; if (b.c < 1 || NX.isMachine(d) || d.gen || d.pop || d.repair || d.deco) continue; if (d.use) { const f = this.powF(b, d); b.st = !b.on ? 'off' : f < .05 ? 'power' : f < .95 ? 'low' : 'ok'; b.act = f > .5; } else { b.st = 'ok'; b.act = true; } }
     // 4. Bevölkerung, Wartung, Kosmos
     this.people(dt, machines); this.service(dt); NX.cosmos?.tick(this, dt);
-    this.stepResearch();
+    this.autoResearch(); this.stepResearch();
   }
   tpF() { return (1 + .15 * this.inf('infLogi')) * (1 + this.adm); }
   powF(b, d) { // Versorgungsgrad 0…1
     if (!d.use) return 1; if (!b.gn) return 0; let f = 1; for (const k in d.use) f = Math.min(f, b.gn.e[k].sat[b.pr ?? 1]); return f;
   }
+  // Automatisierungsregel je Anlage: { r: Material, op: '<' | '>', n: Menge }
+  ruleOk(b) { const q = b.rule; if (!q) return true; const v = this.stock(b.ln, q.r); return q.op === '<' ? v < q.n : v > q.n; }
+  autoResearch() { if (!this.s.autoR || this.s.cur) return; const o = Object.keys(TECH).filter(t => this.techState(t) === 'open').sort((a, b) => TECH[a].rp - TECH[b].rp)[0] || Object.keys(INF).filter(t => this.techState(t) === 'open').sort((a, b) => this.techCost(a) - this.techCost(b))[0]; if (o) this.research(o); }
   begin(b, d) {
     b.act = false; b.miss = null;
     if (!b.on) { b.st = 'off'; return; }
     if (!b.ln || !b.ln.hubs.length) { b.st = 'net'; return; }
+    if (!b.run && !this.ruleOk(b)) { b.st = 'rule'; return; }
     if (d.mine) {
+      for (const k in d.mine.con) if (this.stock(b.ln, k, d.cat) < 1) { b.st = 'input'; b.miss = k; return; }
       if (!b.fc || (b.ft = (b.ft || 0) + 1) > 150) { b.fc = this.fields(b); b.ft = 0; }
       const ks = Object.keys(b.fc); if (!ks.length) { b.st = 'nodep'; return; }
       let r = b.pick && b.fc[b.pick] ? b.pick : null;
@@ -255,12 +267,12 @@ class Game {
     b.act = true;
   }
   start(b, d) {
-    if (b.auto) { let lo = 1e9, pick = null; for (const r of d.recs) { const q = REC[r]; if (!this.has(q.req)) continue; if (Object.keys(q.in).some(k => this.stock(b.ln, k) < q.in[k])) continue; const o = Object.keys(q.out)[0], v = o === 'rp' ? -q.out.rp : this.room(b.ln, o) < 1 ? 1e9 : this.stock(b.ln, o) / Math.max(1, this.cap(b.ln, o)); if (v < lo) { lo = v; pick = r; } } if (pick) b.r = pick; }
+    if (b.auto) { let lo = 1e9, pick = null; for (const r of d.recs) { const q = REC[r]; if (!this.has(q.req)) continue; if (Object.keys(q.in).some(k => this.stock(b.ln, k, d.cat) < q.in[k])) continue; const o = Object.keys(q.out)[0], v = o === 'rp' ? -q.out.rp : this.room(b.ln, o) < 1 ? 1e9 : this.stock(b.ln, o) / Math.max(1, this.cap(b.ln, o)); if (v < lo) { lo = v; pick = r; } } if (pick) b.r = pick; }
     const q = REC[b.r]; if (!q) { b.st = 'norec'; return false; }
     const main = Object.keys(q.out)[0];
     if (main !== 'rp' && this.room(b.ln, main) < 1) { b.st = 'full'; b.miss = main; return false; }
-    for (const k in q.in) if (this.stock(b.ln, k) < q.in[k]) { b.st = 'input'; b.miss = k; return false; }
-    for (const k in q.in) { this.take(b.ln, k, q.in[k]); this.count(k, q.in[k], false); }
+    for (const k in q.in) if (this.stock(b.ln, k, d.cat) < q.in[k]) { b.st = 'input'; b.miss = k; return false; }
+    for (const k in q.in) { this.take(b.ln, k, q.in[k], d.cat); this.count(k, q.in[k], false); }
     b.run = true; return true;
   }
   flush(b) { // fertige Ware ausliefern; Hauptprodukt wartet auf Platz, Nebenprodukte verfallen
@@ -280,7 +292,7 @@ class Game {
       let left = n; const fs = b.fc[b.tgt];
       while (left > 0 && fs?.length) { const f = fs[fs.length - 1], g = this.mine(f[0], f[1], left); if (!g) fs.pop(); left -= g; }
       if (fs && !fs.length) { delete b.fc[b.tgt]; if (!Object.keys(b.fc).length) this.emit('warn', `${d.name}: Vorkommen erschöpft`, { b: b.i }); }
-      const got = n - left; if (got > 0) { b.yf = (b.yf || 0) + got * (st.yl - 1); const x = Math.floor(b.yf); b.yf -= x; this.put(b.ln, b.tgt, got + x); this.count(b.tgt, got + x, true); this.ship(b); }
+      const got = n - left; if (got > 0) { b.yf = (b.yf || 0) + got * (st.yl * (d.mine.dbl || 1) - 1); for (const k in d.mine.con) { b.cn = (b.cn || 0) + got * d.mine.con[k]; const q = Math.floor(b.cn); if (q) { b.cn -= q; const left = this.take(b.ln, k, q, d.cat); this.count(k, q - left, false); } } const x = Math.floor(b.yf); b.yf -= x; this.put(b.ln, b.tgt, got + x); this.count(b.tgt, got + x, true); this.ship(b); }
       return;
     }
     let q = REC[b.r], io = 0; for (const k in q.in) io += q.in[k]; for (const k in q.out) if (k !== 'rp') io += q.out[k];
@@ -305,7 +317,7 @@ class Game {
       if (d.estore) for (const f in d.estore) { const c = d.estore[f] * (1 + .5 * (b.l - 1)); e[f].cap += c; e[f].store += Math.min(c, b.e?.[f] || 0); }
       if (d.gen) {
         const g = d.gen; b.gf = 0;
-        if (!b.on) { b.st = 'off'; b.act = false; continue; }
+        if (!b.on || (b.rule && b.ln && !this.ruleOk(b))) { b.st = b.on ? 'rule' : 'off'; b.act = false; continue; }
         let f = this.genF(b) * this.wearF(b); if (g.src === 'solar') f *= this.sun(); if (g.src === 'wind') f *= this.wind();
         if (d.use) { const u = this.powF(b, d); f *= u; }
         const conv = d.use && !g.fuel;
@@ -335,9 +347,9 @@ class Game {
   fuelled(b, g) {
     let guard = 0;
     while ((b.bt || 0) <= 0 && guard++ < 20) {
-      if (!b.ln) return false; const ks = Object.keys(g.fuel), r = (b.fu ? [b.fu] : ks).find(k => this.stock(b.ln, k) >= 1); if (!r) { b.miss = b.fu || ks[0]; return false; }
-      if (g.plus) for (const k in g.plus) if (this.stock(b.ln, k) < g.plus[k]) { b.miss = k; return false; }
-      this.take(b.ln, r, 1); this.count(r, 1, false); if (g.plus) for (const k in g.plus) { this.take(b.ln, k, g.plus[k]); this.count(k, g.plus[k], false); }
+      if (!b.ln) return false; const ks = Object.keys(g.fuel), r = (b.fu ? [b.fu] : ks).find(k => this.stock(b.ln, k, 'energie') >= 1); if (!r) { b.miss = b.fu || ks[0]; return false; }
+      if (g.plus) for (const k in g.plus) if (this.stock(b.ln, k, 'energie') < g.plus[k]) { b.miss = k; return false; }
+      this.take(b.ln, r, 1, 'energie'); this.count(r, 1, false); if (g.plus) for (const k in g.plus) { this.take(b.ln, k, g.plus[k], 'energie'); this.count(k, g.plus[k], false); }
       b.bt = (b.bt || 0) + g.fuel[r];
     }
     return true;
@@ -349,8 +361,8 @@ class Game {
       const mx = d.pop * (1 + .4 * (b.l - 1)); cap += mx; b.po ??= Math.min(2, mx); b.nd ??= {}; let ok = 1, miss = null;
       if (!b.ln) { ok = 0; miss = 'net'; } else for (const r in d.need) {
         b.nd[r] = (b.nd[r] || 0) + d.need[r] * b.po * dt; const n = Math.floor(b.nd[r]);
-        if (n >= 1) { const left = this.take(b.ln, r, n); this.count(r, n - left, false); b.nd[r] = Math.min(b.nd[r] - n + left, 3); }
-        if (this.stock(b.ln, r) < 1) { ok -= r === 'food' ? .7 : .35; miss = r; }
+        if (n >= 1) { const left = this.take(b.ln, r, n, 'leben'); this.count(r, n - left, false); b.nd[r] = Math.min(b.nd[r] - n + left, 3); }
+        if (this.stock(b.ln, r, 'leben') < 1) { ok -= r === 'food' ? .7 : .35; miss = r; }
       }
       const pw = this.powF(b, d); if (d.use && pw < .9) ok -= .25 * (1 - pw);
       b.ha = Math.max(0, Math.min(1.3, ok * .9 + b.hap)); b.miss = miss; b.st = miss === 'net' ? 'net' : miss ? 'input' : pw < .5 && d.use ? 'power' : 'ok'; b.act = ok > .3;
@@ -365,8 +377,8 @@ class Game {
       if (!BLD[p.k].repair || p.c < 1) continue; if (!p.on) { p.st = 'off'; continue; } if (!p.ln) { p.st = 'net'; continue; }
       p.p = (p.p || 0) + dt; if (p.p < 4) continue; p.p = 0; p.st = 'idle'; p.act = false;
       let w = null; for (const b of this.s.b) if (b.srv && b.co < 80 && this.dist(p, b) <= BLD[p.k].repair && (!w || b.co < w.co)) w = b;
-      if (!w) continue; if (this.stock(p.ln, 'machinePart') < 1) { p.st = 'input'; p.miss = 'machinePart'; continue; }
-      this.take(p.ln, 'machinePart', 1); this.count('machinePart', 1, false); w.co = Math.min(100, w.co + 30 * p.l); p.st = 'ok'; p.act = true;
+      if (!w) continue; if (this.stock(p.ln, 'machinePart', 'leben') < 1) { p.st = 'input'; p.miss = 'machinePart'; continue; }
+      this.take(p.ln, 'machinePart', 1, 'leben'); this.count('machinePart', 1, false); w.co = Math.min(100, w.co + 30 * p.l); p.st = 'ok'; p.act = true;
     }
   }
   // Zusammenfassung der Störungen, für Warnleiste und Wirtschaftsübersicht
@@ -390,6 +402,6 @@ class Game {
 // Laufzeitfelder nicht mitspeichern (Netze enthalten Rückverweise)
 const SKIP = new Set(['ln', 'gn', 'srv', 'fc', 'adj', 'hap', 'st', 'act', 'eff', 'miss', 'gf', 'sh', 'ft', 'tgt']);
 NX.serialize = g => JSON.stringify(g.toJSON(), (k, v) => SKIP.has(k) ? undefined : v);
-NX.STATUS = { ok: ['Läuft', 'ok'], idle: ['Bereit', 'mute'], build: ['Im Bau', 'mute'], input: ['Material fehlt', 'warn'], fuel: ['Brennstoff fehlt', 'warn'], full: ['Lager voll', 'warn'], power: ['Keine Energie', 'bad'], low: ['Zu wenig Energie', 'warn'], net: ['Kein Transportnetz', 'bad'], nodep: ['Vorkommen erschöpft', 'warn'], off: ['Abgeschaltet', 'mute'], norec: ['Kein Rezept gewählt', 'warn'], wear: ['Verschlissen', 'bad'], jam: ['Transport überlastet', 'warn'] };
+NX.STATUS = { ok: ['Läuft', 'ok'], idle: ['Bereit', 'mute'], build: ['Im Bau', 'mute'], input: ['Material fehlt', 'warn'], fuel: ['Brennstoff fehlt', 'warn'], full: ['Lager voll', 'warn'], power: ['Keine Energie', 'bad'], low: ['Zu wenig Energie', 'warn'], net: ['Kein Transportnetz', 'bad'], nodep: ['Vorkommen erschöpft', 'warn'], off: ['Abgeschaltet', 'mute'], rule: ['Wartet laut Regel', 'mute'], norec: ['Kein Rezept gewählt', 'warn'], wear: ['Verschlissen', 'bad'], jam: ['Transport überlastet', 'warn'] };
 NX.Game = Game;
 })();

@@ -1,7 +1,7 @@
 // Missionen: führen durch den Einstieg und gehen danach in unbegrenzte Aufträge über.
 (() => {
 const { NX } = globalThis, { RES, BLD, TECH } = NX;
-const have = (r, n) => G => [Math.floor(G.total(r)), n], blt = (k, n = 1) => G => [G.s.b.filter(b => b.k === k && b.c >= 1).length, n],
+const have = (r, n) => G => [Math.floor(G.total(r)), n], blt = (k, n = 1) => G => [G.s.b.filter(b => NX.baseOf(b.k) === k && b.c >= 1).length, n],
   tech = id => G => [G.s.tech[id] ? 1 : 0, 1], made = (r, n) => G => [Math.floor(G.s.stat.made[r] || 0), n], tool = n => G => [G.s.pl.tool, n], pop = n => G => [Math.floor(G.s.pop), n];
 // [Titel, Anleitung, Prüfung, Punkte, Sprungziel (Gebäude, Forschung oder Bereich)]
 NX.MISSIONS = [

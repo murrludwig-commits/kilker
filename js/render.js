@@ -60,7 +60,7 @@ class View {
       const d = BLD[b.k], W = d.w * 64, H = d.h * 64;
       if (b.c < 1) { g.fillStyle = 'rgba(30,20,34,.75)'; g.fillRect(b.x + .06, b.y + .06, d.w - .12, d.h - .12); const q = NX.sprite(b.k); g.globalAlpha = .3; g.drawImage(q, b.x, b.y, d.w, d.h); g.globalAlpha = 1; g.drawImage(q, 0, H * (1 - b.c), W, H * b.c, b.x, b.y + d.h * (1 - b.c), d.w, d.h * b.c); g.fillStyle = '#d8f05a'; g.fillRect(b.x, b.y + d.h * (1 - b.c) - .03, d.w, .06); continue; }
       g.drawImage(NX.sprite(b.k), b.x, b.y, d.w, d.h);
-      if (this.z > .3) { g.save(); g.translate(b.x, b.y); g.scale(1 / 64, 1 / 64); NX.anim(g, b, d, W, H, t); if (b.l > 1) { g.fillStyle = '#1c1424'; g.beginPath(); g.roundRect(5, 4, 11 + String(b.l).length * 8, 17, 4); g.fill(); g.fillStyle = '#d8f05a'; g.font = '700 14px system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(b.l, 10, 13.5); } g.restore(); }
+      if (this.z > .3) { g.save(); g.translate(b.x, b.y); { const q = d.vr === 'k' ? BLD[d.base] : d, S = d.w / (q.w * 64), R = d.h / (q.h * 64); g.save(); g.scale(S, R); NX.anim(g, b, q, q.w * 64, q.h * 64, t); g.restore(); } g.scale(1 / 64, 1 / 64); if (b.l > 1) { g.fillStyle = '#1c1424'; g.beginPath(); g.roundRect(5, 4, 11 + String(b.l).length * 8, 17, 4); g.fill(); g.fillStyle = '#d8f05a'; g.font = '700 14px system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(b.l, 10, 13.5); } g.restore(); }
       if (b.act && NX.SMOKE[d.look] && this.z > .5 && this.parts.length < 160 && Math.random() < dt * 1.6) { const [sx, sy] = NX.SMOKE[d.look]; this.parts.push({ x: b.x + d.w * sx, y: b.y + d.h * sy, vx: .15 + Math.random() * .15, vy: -.5, l: 2.4, m: 2.4, r: .1, c: '#c8c0c0' }); }
       const st = NX.STATUS[b.st]; if (st && (st[1] === 'bad' || st[1] === 'warn') && this.z > .22) { const m = b.x + d.w - .22, n = b.y + .22, r = Math.max(.24, 6 / s) * (1 + .1 * Math.sin(t * 5)); g.fillStyle = '#1a1020'; g.beginPath(); g.arc(m, n, r * 1.25, 0, 7); g.fill(); g.fillStyle = st[1] === 'bad' ? '#ff6a4d' : '#ffc24d'; g.beginPath(); g.arc(m, n, r, 0, 7); g.fill(); g.fillStyle = '#1a1020'; g.fillRect(m - r * .14, n - r * .6, r * .28, r * .7); g.fillRect(m - r * .14, n + r * .28, r * .28, r * .28); }
     }
@@ -72,7 +72,7 @@ class View {
     if (this.sel) this.select(g, G, this.sel);
     if (this.ghost) this.drawGhost(g, G, this.ghost);
     // Nacht: gleichmäßiger Schleier, beleuchtete Anlagen strahlen darüber
-    const sun = G.sun(), n = (1 - sun) * .5; if (n > .02) { g.fillStyle = `rgba(22,12,52,${n})`; g.fillRect(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2); if (this.z > .25) { g.globalCompositeOperation = 'lighter'; for (const b of vb) if (b.act && b.c >= 1 && BLD[b.k].look !== 'farm') { const d = BLD[b.k], r = d.w * .9; g.globalAlpha = n * .8; g.drawImage(this.glow(), b.x + d.w / 2 - r, b.y + d.h / 2 - r, r * 2, r * 2); } g.globalAlpha = n; g.drawImage(this.glow(), P.x - 2.5, P.y - 2.5, 5, 5); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } }
+    const sun = G.sun(), n = (1 - sun) * .5; if (n > .02) { g.fillStyle = `rgba(22,12,52,${n})`; g.fillRect(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2); if (this.z > .25) { g.globalCompositeOperation = 'lighter'; for (const b of vb) if (b.c >= 1 && (b.act && BLD[b.k].look !== 'farm' || BLD[b.k].deco === 'lamp')) { const d = BLD[b.k], r = d.deco ? 3 : d.w * .9; g.globalAlpha = n * .8; g.drawImage(this.glow(), b.x + d.w / 2 - r, b.y + d.h / 2 - r, r * 2, r * 2); } g.globalAlpha = n; g.drawImage(this.glow(), P.x - 2.5, P.y - 2.5, 5, 5); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } }
     this.fog(g, G, x0, y0, x1, y1);
     g.restore();
   }
@@ -82,7 +82,7 @@ class View {
     const mode = this.overlay; if (!mode) return; const field = mode === 'logi' ? 'ln' : 'gn', col = mode === 'logi' ? '#d8f05a' : '#ffcf5a';
     g.lineWidth = Math.max(.05, 1.4 / (T * this.z));
     for (const b of G.s.b) { const d = BLD[b.k], r = d[mode]; if (!r || b.c < 1) continue; const cx = b.x + d.w / 2, cy = b.y + d.h / 2; g.fillStyle = col; g.globalAlpha = .1; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.globalAlpha = .55; g.strokeStyle = col; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
-    g.globalAlpha = .7; for (const b of vb) { const n = b[field]; if (!n || BLD[b.k][mode]) continue; const h = n.nodes.reduce((a, q) => { const e = G.dist(q, b); return e < a[0] ? [e, q] : a; }, [1e9])[1]; if (!h) continue; g.beginPath(); g.moveTo(b.x + BLD[b.k].w / 2, b.y + BLD[b.k].h / 2); g.lineTo(h.x + BLD[h.k].w / 2, h.y + BLD[h.k].h / 2); g.stroke(); } g.globalAlpha = 1;
+    g.globalAlpha = .7; for (const b of vb) { const n = b[field]; if (!n || BLD[b.k][mode] || BLD[b.k].deco) continue; const h = n.nodes.reduce((a, q) => { const e = G.dist(q, b); return e < a[0] ? [e, q] : a; }, [1e9])[1]; if (!h) continue; g.beginPath(); g.moveTo(b.x + BLD[b.k].w / 2, b.y + BLD[b.k].h / 2); g.lineTo(h.x + BLD[h.k].w / 2, h.y + BLD[h.k].h / 2); g.stroke(); } g.globalAlpha = 1;
   }
   ruin(g, r, done, t) {
     const x = r.x + .5, y = r.y + .5; g.fillStyle = 'rgba(12,6,16,.4)'; g.beginPath(); g.ellipse(x + .15, y + .3, 1, .6, 0, 0, 7); g.fill();

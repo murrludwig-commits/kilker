@@ -164,6 +164,10 @@ const rec = {
   dimShard: [['dforge'], { exoticMatter: 2, quantumCrystal: 2 }, { dimShard: 2 }, 20],
   dimCore: [['dforge'], { dimShard: 5, cosmicAlloy: 5, quantumCore: 1 }, { dimCore: 1 }, 40],
   nexusSeed: [['dforge'], { dimCore: 4, exoticMatter: 10, lumen: 20, stardust: 50 }, { nexusSeed: 1 }, 180, 'nexus'],
+  algae: [['algae'], { water: 1 }, { biomass: 6 }, 6],
+  astMetal: [['asteroid'], { fuel: 10 }, { titaniumOre: 24, ironOre: 30, goldOre: 10 }, 20],
+  astIce: [['asteroid'], { fuel: 8 }, { hydrogen: 40, water: 60 }, 20],
+  astCrystal: [['asteroid'], { fuel: 12 }, { quartz: 24, lumen: 3 }, 20],
   pumpWater: [['pump'], {}, { water: 4 }, 3],
   forestry: [['forester'], { water: 2 }, { wood: 5 }, 10],
   farmFood: [['farm'], { water: 3 }, { food: 5, biomass: 1 }, 10],
@@ -187,7 +191,7 @@ Object.defineProperty(NX.REC, 'recName', { enumerable: false });
 
 NX.BCAT = {
   sammeln: 'Gewinnung', produktion: 'Produktion', energie: 'Energie', lager: 'Lager & Transport', forschung: 'Forschung',
-  leben: 'Leben & Verwaltung', raumfahrt: 'Raumfahrt & Kosmos',
+  leben: 'Leben & Verwaltung', raumfahrt: 'Raumfahrt & Kosmos', deko: 'Dekoration',
 };
 const T1 = ['stone', 'clay', 'sand', 'coal', 'ironOre', 'copperOre', 'limestone', 'salt'];
 const T2 = [...T1, 'bauxite', 'sulfur', 'quartz', 'goldOre', 'lithium'];
@@ -206,6 +210,10 @@ const bld = {
   forester: ['Baumschule', 'sammeln', 3, 3, { plank: 15, pipe: 4 }, 8, 'agriculture', 'farm', '#5c8a4c', 'Lässt Bäume nachwachsen. Braucht fruchtbaren Boden.', { soil: 1 }],
   farm: ['Bauernhof', 'sammeln', 3, 3, { plank: 20, stone: 10 }, 8, 'agriculture', 'farm', '#c0a040', 'Baut Nahrung oder Fasern an. Braucht fruchtbaren Boden.', { soil: 1 }],
   greenhouse: ['Gewächshaus', 'sammeln', 3, 3, { glass: 30, beam: 6, pipe: 10 }, 12, 'biotech', 'dome', '#78b870', 'Ertragreiche Landwirtschaft auf jedem Untergrund.', { use: { el: 12, th: 4 } }],
+
+  algae: ['Algenbecken', 'sammeln', 3, 3, { brick: 20, pipe: 8, glass: 5 }, 8, 'biotech', 'tank', '#6a9c50', 'Züchtet Biomasse direkt am Ufer.', { near: 'water', use: { mech: 3 } }],
+  leach: ['Laugungsanlage', 'sammeln', 3, 3, { steel: 30, pipe: 40, plastic: 20, motor: 6 }, 18, 'oil', 'tank', '#b8c048', 'Chemischer Abbau: löst Erze mit Säure und holt doppelt so viel aus jedem Vorkommen.', { mine: { res: ['copperOre', 'goldOre', 'lithium', 'uraniumOre', 'bauxite'], r: 6, rate: 1, con: { acid: .15 }, dbl: 2 }, use: { el: 20 } }],
+  asteroid: ['Asteroidenfänger', 'sammeln', 4, 4, { titanium: 80, processor: 20, probe: 2, composite: 30 }, 60, 'space', 'pad', '#8c98b8', 'Weltraumabbau: Schlepper bringen Brocken aus dem Asteroidengürtel.', { use: { el: 90 } }],
 
   workshop: ['Werkstatt', 'produktion', 2, 2, { wood: 20, stone: 15 }, 5, null, 'factory', '#b08050', 'Handarbeit: Bretter und einfache Mechanik, ohne Energie.', {}],
   sawmill: ['Sägewerk', 'produktion', 3, 2, { plank: 15, iron: 8, gear: 4 }, 8, 'mechanics', 'factory', '#c89458', 'Schnelle Bretterproduktion mit mechanischer Energie.', { use: { mech: 5 } }],
@@ -231,6 +239,7 @@ const bld = {
   steam: ['Dampfkraftwerk', 'energie', 3, 3, { steel: 20, pipe: 25, brick: 50, motor: 4 }, 15, 'steam', 'gen', '#8c7468', 'Kohle und Wasser werden zu viel Strom und Abwärme.', { gen: { src: 'chem', out: { el: 80, th: 15 }, eff: .42, fuel: { coal: 4 }, plus: { water: 1 } }, grid: 6 }],
   solar: ['Solaranlage', 'energie', 2, 2, { glass: 15, silicon: 8, wire: 10 }, 6, 'solar', 'panel', '#3c64a0', 'Strom ohne Brennstoff, nachts jedoch kaum.', { gen: { src: 'solar', out: { el: 16 }, eff: .22 }, grid: 4 }],
   turbine: ['Windkraftanlage', 'energie', 2, 2, { steel: 12, motor: 3, wire: 20 }, 10, 'solar', 'wind', '#d8dce0', 'Moderne Rotoren. Ertrag schwankt mit dem Wind.', { gen: { src: 'wind', out: { el: 28 }, eff: .45 }, grid: 5 }],
+  tidal: ['Gezeitenkraftwerk', 'energie', 3, 3, { steel: 25, motor: 6, concrete: 40 }, 15, 'solar', 'tank', '#5088a8', 'Gleichmäßiger Strom aus der Strömung. Muss am Ufer stehen.', { gen: { src: 'mech', out: { el: 45 }, eff: .8 }, near: 'water', grid: 6 }],
   geo: ['Geothermiekraftwerk', 'energie', 3, 3, { steel: 40, pipe: 50, motor: 8, concrete: 50 }, 20, 'geothermal', 'gen', '#c85038', 'Konstante Energie aus der Tiefe. Nur auf Vulkanboden.', { gen: { src: 'geo', out: { el: 90, th: 60 }, eff: .3 }, ground: 8, grid: 7 }],
   heater: ['Elektroheizer', 'energie', 1, 1, { iron: 10, wire: 20 }, 4, 'steam', 'battery', '#e07048', 'Wandelt Strom in Wärme um.', { gen: { src: 'el', out: { th: 18 }, eff: .95 }, use: { el: 19 }, grid: 4 }],
   nuclear: ['Kernkraftwerk', 'energie', 4, 4, { beam: 80, concrete: 250, processor: 25, titanium: 30 }, 60, 'nuclear', 'reactor', '#88d058', 'Enorme Leistung aus Brennstäben. Benötigt Kühlwasser.', { gen: { src: 'nuclear', out: { el: 700, th: 200 }, eff: .35, fuel: { fuelRod: 120 }, plus: { water: 20 } }, grid: 9 }],
@@ -253,6 +262,7 @@ const bld = {
   vault: ['Speziallager', 'lager', 3, 3, { titanium: 20, coolant: 20, concrete: 50 }, 20, 'deepDrill', 'crate', '#7884c8', 'Abgeschirmtes Lager für Quanten- und kosmische Stoffe.', { logi: 9, cap: { special: 400 }, tp: 20 }],
   maglev: ['Magnetbahn-Knoten', 'lager', 2, 2, { steel: 30, motor: 10, circuit: 20 }, 15, 'maglev', 'relay', '#70a8d0', 'Schneller Ferntransport zwischen Lagern.', { logi: 32, cap: {}, tp: 80, use: { el: 15 } }],
   hitech: ['Hochtechnologielager', 'lager', 4, 4, { composite: 40, processor: 20, titanium: 40 }, 40, 'nano', 'crate', '#50b0c0', 'Verdichtet jede Materialart auf engstem Raum.', { logi: 16, cap: { solid: 8000, fluid: 8000, special: 3000 }, tp: 150 }],
+  planetstore: ['Planetares Lager', 'lager', 5, 5, { concrete: 500, beam: 100, titanium: 60 }, 50, 'space', 'crate', '#98806c', 'Unterirdische Hallen für den Vorrat einer ganzen Welt.', { logi: 18, cap: { solid: 25000, fluid: 15000 }, tp: 300 }],
   orbital: ['Weltraumlager', 'lager', 5, 5, { titanium: 200, superconductor: 50, colonyPod: 1 }, 90, 'orbital', 'pad', '#a0b8e0', 'Orbitale Lagerstation mit Weltraumaufzug.', { logi: 24, cap: { solid: 60000, fluid: 60000, special: 25000 }, tp: 1000 }],
 
   station: ['Forschungsstation', 'forschung', 2, 2, { wood: 20, scrap: 15, stone: 10 }, 5, null, 'lab', '#88a0b0', 'Untersucht Fundstücke und erzeugt Forschungspunkte.', {}],
@@ -262,14 +272,22 @@ const bld = {
 
   hut: ['Unterkunft', 'leben', 2, 2, { plank: 15, fiber: 15 }, 6, 'settlement', 'house', '#c08860', 'Platz für 6 Bewohner. Braucht Nahrung.', { pop: 6, need: { food: .01 } }],
   house: ['Wohnhaus', 'leben', 2, 2, { brick: 30, plank: 20, glass: 8 }, 10, 'construction', 'house', '#c86850', 'Platz für 18 Bewohner. Braucht Nahrung, Wasser und Strom.', { pop: 18, need: { food: .01, water: .01 }, use: { el: 3 } }],
-  tower: ['Wohnturm', 'leben', 3, 3, { beam: 25, concrete: 80, glass: 50 }, 25, 'city', 'tower', '#7c94b8', 'Platz für 90 Bewohner. Braucht zusätzlich Medizin.', { pop: 90, need: { food: .01, water: .01, medicine: .001 }, use: { el: 15 } }],
-  arcology: ['Arkologie', 'leben', 5, 5, { composite: 80, titanium: 60, superconductor: 20, concrete: 300 }, 80, 'arcology', 'dome', '#70c0a8', 'Eine Stadt in einem Gebäude: 800 Bewohner.', { pop: 800, need: { food: .01, water: .01, medicine: .001, plastic: .0005 }, use: { el: 100, th: 40 } }],
+  tower: ['Wohnturm', 'leben', 3, 3, { beam: 25, concrete: 80, glass: 50 }, 25, 'city', 'tower', '#7c94b8', 'Platz für 90 Bewohner. Braucht zusätzlich Medizin.', { pop: 90, need: { food: .008, water: .008, medicine: .0005 }, use: { el: 15 } }],
+  arcology: ['Arkologie', 'leben', 5, 5, { composite: 80, titanium: 60, superconductor: 20, concrete: 300 }, 80, 'arcology', 'dome', '#70c0a8', 'Eine Stadt in einem Gebäude: 800 Bewohner.', { pop: 800, need: { food: .005, water: .005, medicine: .0003, plastic: .0002 }, use: { el: 100, th: 40 } }],
   park: ['Lebenspark', 'leben', 2, 2, { fiber: 30, wood: 20, stone: 20 }, 6, 'settlement', 'farm', '#64a060', 'Steigert die Zufriedenheit aller Wohnungen im Umkreis von 10 Feldern.', { happy: 10 }],
+  school: ['Schule', 'leben', 3, 3, { brick: 50, glass: 20, plank: 40 }, 14, 'construction', 'house', '#d8b060', 'Bildung für alle: +5 % Forschungspunkte je Schule, höchstens +25 %.', { school: .05, use: { el: 5 } }],
+  clinic: ['Krankenhaus', 'leben', 3, 3, { concrete: 60, glass: 40, circuit: 10, medicine: 10 }, 20, 'city', 'lab', '#e87880', 'Steigert die Zufriedenheit im Umkreis von 18 Feldern.', { happy: 18, use: { el: 15 } }],
   service: ['Wartungsstation', 'leben', 2, 2, { iron: 30, gear: 10, machinePart: 5 }, 8, 'maintenance', 'hut', '#d09048', 'Repariert Anlagen im Umkreis von 16 Feldern mit Maschinenteilen.', { repair: 16 }],
   admin: ['Verwaltungszentrum', 'leben', 4, 4, { concrete: 120, glass: 60, circuit: 30, gold: 10 }, 30, 'city', 'tower', '#c8b078', 'Organisiert die Arbeit: +10 % Tempo für alle Anlagen, einmal pro Welt.', { unique: 1, admin: .1, use: { el: 20 } }],
 
   observatory: ['Observatorium', 'raumfahrt', 3, 3, { glass: 100, sensor: 15, processor: 10, concrete: 60 }, 30, 'space', 'dome', '#8890d0', 'Öffnet den Blick ins All und macht die Kosmoskarte nutzbar.', { use: { el: 40 }, observe: 1 }],
   spaceport: ['Raumhafen', 'raumfahrt', 5, 5, { concrete: 300, beam: 80, titanium: 60, processor: 20 }, 60, 'space', 'pad', '#b0a898', 'Startet Missionen und empfängt Fracht von Kolonien.', { use: { el: 60 }, port: 3 }],
+  path: ['Weg', 'deko', 1, 1, { stone: 1 }, .5, null, 'deco', '#a89c8c', 'Gepflasterter Weg.', { deco: 'path' }],
+  fence: ['Zaun', 'deko', 1, 1, { wood: 2 }, .5, null, 'deco', '#a87c50', 'Grenzt Felder und Höfe ab.', { deco: 'fence' }],
+  lamp: ['Laterne', 'deko', 1, 1, { iron: 2, glass: 1 }, 1, 'metallurgy', 'deco', '#ffd080', 'Leuchtet in der Nacht.', { deco: 'lamp' }],
+  flowers: ['Blumenbeet', 'deko', 1, 1, { fiber: 4 }, 1, null, 'deco', '#e88098', 'Farbe für die Aschewelt.', { deco: 'flowers' }],
+  fountain: ['Brunnen', 'deko', 2, 2, { stone: 30, pipe: 4 }, 3, 'fluids', 'deco', '#70b8d8', 'Wasser, einfach weil es schön ist.', { deco: 'fountain' }],
+  statue: ['Denkmal der Drei', 'deko', 2, 2, { stone: 60, copper: 10 }, 4, 'metallurgy', 'deco', '#c0b498', 'Für die, die blieben, um das Licht zu löschen.', { deco: 'statue' }],
   nexus: ['Der Nexus', 'raumfahrt', 6, 6, { nexusSeed: 1, dimCore: 10, cosmicAlloy: 300, exoticMatter: 100 }, 300, 'nexus', 'portal', '#ffffff', 'Das Herz des Universums. Vernetzt ganze Galaxien.', { unique: 1, use: { dim: 200, cosmic: 100 }, nexus: 1, grid: 20 }],
 };
 NX.BLD = {};
@@ -277,6 +295,32 @@ for (const [id, [name, cat, w, h, cost, t, req, look, color, desc, o]] of Object
   const recs = Object.values(NX.REC).filter(r => r.at.includes(id)).map(r => r.id);
   NX.BLD[id] = { id, name, cat, w, h, cost, t, req, look, color, desc, recs, ...o };
 }
+// Bauarten: echte Alternativen mit eigenen Vor- und Nachteilen. Kennung = Grundtyp + Endung.
+NX.VAR = {
+  k: { name: 'kompakt', desc: 'Kleinere Fläche und halbe Kosten, 55 % Leistung.', size: -1, mul: .55, en: .55, cost: .5 },
+  g: { name: 'groß', desc: 'Mehr Fläche und doppelte Kosten, 2,1-fache Leistung.', size: 1, mul: 2.1, en: 1.9, cost: 2, req: 'construction' },
+  s: { name: 'sparsam', desc: 'Braucht 45 % weniger Energie oder Brennstoff, 80 % Leistung.', size: 0, mul: .8, en: .55, cost: 1.4, req: 'electronics' },
+  h: { name: 'Hochleistung', desc: 'Dreifache Leistung auf gleicher Fläche, vierfacher Energiebedarf.', size: 0, mul: 3, en: 4, cost: 3.5, req: 'processors' },
+};
+const scale = (o, f) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.max(.01, +(v * f).toFixed(2))]));
+for (const d of Object.values(NX.BLD)) {
+  const mach = d.recs.length || d.mine, cap = d.cap && Object.keys(d.cap).length;
+  if (d.unique || d.port || d.observe || d.deco || !(mach || d.gen || cap || d.pop || d.estore)) continue;
+  for (const [s, v] of Object.entries(NX.VAR)) {
+    if (s === 'k' && Math.min(d.w, d.h) < 2) continue;
+    if (s === 's' && !(d.use && mach) && !d.gen?.fuel) continue;
+    if (s === 'h' && !(d.use && mach) && !(d.gen?.fuel)) continue;
+    const n = { ...d, id: d.id + '_' + s, base: d.id, vr: s, name: `${d.name}, ${v.name}`, w: d.w + v.size, h: d.h + v.size, t: Math.ceil(d.t * Math.sqrt(v.cost)), req2: v.req, cost: Object.fromEntries(Object.entries(d.cost).map(([k, q]) => [k, Math.ceil(q * v.cost)])) };
+    if (mach) n.spd = v.mul;
+    if (d.use) n.use = scale(d.use, d.gen && !d.gen.fuel ? v.mul : v.en);
+    if (d.gen) n.gen = { ...d.gen, out: scale(d.gen.out, v.mul), fuel: d.gen.fuel && scale(d.gen.fuel, 1 / (s === 's' ? .44 : s === 'h' ? 4 : v.mul)) };
+    if (cap) { n.cap = scale(d.cap, v.mul); n.tp = d.tp * v.mul; n.logi = d.logi + v.size; }
+    if (d.pop) n.pop = Math.round(d.pop * v.mul);
+    if (d.estore) n.estore = scale(d.estore, v.mul);
+    NX.BLD[n.id] = n; (d.vars ??= []).push(n.id);
+  }
+}
+NX.baseOf = k => NX.BLD[k].base || k;
 NX.isMachine = d => d.recs.length || d.mine;
 
 // Forschung: [Name, Punkte, Voraussetzungen, Beschreibung, nötige Bevölkerung]

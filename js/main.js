@@ -2,7 +2,7 @@
 (() => {
 const { NX } = globalThis, { RES, BLD, TECH, TOOLS, fmt, esc, time } = NX, $ = id => document.getElementById(id);
 let G = null, V = null, slot = null, speed = 1, acc = 0, last = 0, saveT = 0, uiT = 0, down = false, lastHtml = '', hits = [];
-const U = { panel: null, bcat: 'sammeln', wtab: 'res', q: '', sel: null, res: null, sys: null, ovl: null, snd: false, map: { x: 0, y: 0, s: .3 } };
+const U = { panel: null, bcat: 'sammeln', wtab: 'res', q: '', sel: null, res: null, sys: null, ovl: null, snd: false, free: false, map: { x: 0, y: 0, s: .3 } };
 const pl = { x: 0, y: 0, vx: 0, tgt: null, job: null, beam: null, a: 0 };
 const D = { place: null, move: null };
 
@@ -62,8 +62,10 @@ function hud() {
 }
 
 // ───── Bauen
-function place(k, mv) { const d = BLD[k]; close(); D.place = k; D.move = mv || null; V.overlay = d.mine || d.recs.length || d.pop || d.logi ? 'logi' : 'grid'; if (d.use && G.lnets.length && G.gnets.length && !d.logi && NX.isMachine(d)) V.overlay = 'logi'; ghost(Math.floor(V.x - d.w / 2), Math.floor(V.y - d.h / 2)); hud(); }
-function ghost(x, y) { V.ghost = { k: D.place, x, y, move: D.move, res: G.check(D.place, x, y, D.move) }; $('placer').hidden = false; $('placer').innerHTML = NX.placerHtml(G, V.ghost); }
+function place(k, mv) { const d = BLD[k]; close(); D.place = k; D.move = mv || null; V.overlay = d.mine || d.recs.length || d.pop || d.logi ? 'logi' : 'grid'; if (d.use && G.lnets.length && G.gnets.length && !d.logi && NX.isMachine(d)) V.overlay = 'logi'; ghost(...snap(V.x, V.y)); hud(); }
+// Raster: ganze Felder. Frei: Viertelschritte.
+const snap = (x, y) => { const d = BLD[D.place], k = U.free ? 4 : 1; return [Math.round((x - d.w / 2) * k) / k, Math.round((y - d.h / 2) * k) / k]; };
+function ghost(x, y) { V.ghost = { k: D.place, x, y, free: U.free, move: D.move, res: G.check(D.place, x, y, D.move) }; $('placer').hidden = false; $('placer').innerHTML = NX.placerHtml(G, V.ghost); }
 function cancel() { D.place = D.move = null; if (V) { V.ghost = null; V.overlay = U.ovl; } $('placer').hidden = true; }
 function put() { const q = V.ghost; if (!q) return; if (D.move) { const e = G.move(D.move, q.x, q.y); if (e) return toast(e, 'err'); beep(300); cancel(); hud(); return; } const r = G.build(q.k, q.x, q.y); if (typeof r === 'string') return toast(r, 'err'); beep(260, .12); if (BLD[q.k].unique || G.missing(BLD[q.k].cost)) cancel(); else ghost(q.x, q.y); hud(); }
 
@@ -74,7 +76,11 @@ const A = {
   bcat: v => { U.bcat = v; open('bauen'); }, wtab: v => { U.wtab = v; U.q = ''; open('wissen'); }, place: v => place(v), put, cancel: () => { cancel(); hud(); }, res: v => { U.res = v; open('res'); }, tech: () => open('forschung'),
   tool: () => say(G.upTool()), unload: () => { const n = G.unload(); n < 0 ? toast('Kein Lager in der Nähe', 'err') : n ? toast(`${fmt(n)} Waren eingelagert`) : toast('Das Lager ist voll', 'err'); beep(420); },
   grab: v => toast(`${fmt(G.grab(v, 1e9))} ${RES[v].name} entnommen`), drop: v => { delete G.s.pl.bag[v]; }, limit: v => { if (v === '') delete G.s.limit[U.res]; else G.s.limit[U.res] = +v; },
+  keep: v => { if (v === '') delete G.s.keep[U.res]; else G.s.keep[U.res] = +v; },
   goto: v => { const b = G.byId.get(+v); if (!b) return; V.follow = false; V.x = b.x + BLD[b.k].w / 2; V.y = b.y + BLD[b.k].h / 2; if (innerWidth < 700) V.y += 5; pick(b); }, jump: v => { if (BLD[v]) { if (G.has(BLD[v].req)) { U.bcat = BLD[v].cat; open('bauen'); } else open('forschung'); } else open(TECH[v] ? 'forschung' : v); },
+  variant: v => { const q = V.ghost, a = BLD[q.k], cx = q.x + a.w / 2, cy = q.y + a.h / 2; D.place = v; ghost(...snap(cx, cy)); }, grid: () => { U.free = !U.free; const q = V.ghost, a = BLD[q.k]; ghost(...snap(q.x + a.w / 2, q.y + a.h / 2)); },
+  autor: () => { G.s.autoR = !G.s.autoR; }, right: v => { sel().rt = +v; }, deny: v => { const b = sel(), f = new Set(b.dn || []); f.has(v) ? f.delete(v) : f.add(v); b.dn = [...f]; },
+  rule: v => { const b = sel(); b.rule = v ? { op: '<', n: 100, ...b.rule, r: v } : null; }, rop: v => { sel().rule.op = v; }, rn: v => { sel().rule.n = +v; },
   research: v => { if (G.research(v)) beep(660); }, unq: v => G.unqueue(v), rec: v => G.setRec(sel(), v), pick: v => { const b = sel(); b.pick = v || null; }, fuel: v => { sel().fu = v || null; }, prio: v => { sel().pr = +v; G.dirty = true; },
   flt: v => { const b = sel(); if (!v) b.flt = null; else { const f = new Set(b.flt || []); f.has(v) ? f.delete(v) : f.add(v); b.flt = f.size ? [...f] : null; } }, mod: v => say(G.addMod(sel(), v)), rmmod: v => G.rmMod(sel(), +v), up: () => say(G.upgrade(sel())), onoff: () => { const b = sel(); b.on = !b.on; }, fix: () => say(G.repair(sel())), move: () => { const b = sel(); place(b.k, b); ghost(b.x, b.y); },
   demo: () => { const b = sel(); ask(`${BLD[b.k].name} abreißen?`, b.c < 1 ? 'Du erhältst das gesamte Material zurück.' : 'Du erhältst drei Viertel des Materials und den Lagerinhalt zurück.', 'Abreißen', () => { G.demolish(b); close(); }); },
@@ -91,7 +97,7 @@ const pts = new Map(); let mvd = 0, pin = 0; const W = $('world');
 W.addEventListener('pointerdown', e => { if (!G) return; W.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) mvd = 0; pin = 0; });
 W.addEventListener('pointermove', e => {
   if (!G) return; const p = pts.get(e.pointerId);
-  if (!p) { if (D.place && e.pointerType === 'mouse') { const [x, y] = V.toWorld(e.clientX, e.clientY), d = BLD[D.place], gx = Math.round(x - d.w / 2), gy = Math.round(y - d.h / 2); if (gx !== V.ghost.x || gy !== V.ghost.y) ghost(gx, gy); } return; }
+  if (!p) { if (D.place && e.pointerType === 'mouse') { const [gx, gy] = snap(...V.toWorld(e.clientX, e.clientY)); if (gx !== V.ghost.x || gy !== V.ghost.y) ghost(gx, gy); } return; }
   const dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pin) V.zoom(d / pin, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pin = d; mvd = 99; V.x -= dx / 2 / (32 * V.z); V.y -= dy / 2 / (32 * V.z); V.follow = false; return; }
   mvd += Math.abs(dx) + Math.abs(dy); if (mvd > 9) { V.x -= dx / (32 * V.z); V.y -= dy / (32 * V.z); V.follow = false; }
@@ -101,8 +107,8 @@ W.addEventListener('wheel', e => { e.preventDefault(); if (G) V.zoom(Math.exp(-M
 W.addEventListener('contextmenu', e => { e.preventDefault(); if (D.place) { cancel(); hud(); } });
 function tap(x, y, mouse) {
   const tx = Math.floor(x), ty = Math.floor(y);
-  if (D.place) { const d = BLD[D.place]; ghost(Math.round(x - d.w / 2), Math.round(y - d.h / 2)); if (mouse) put(); return; }
-  const b = G.occ.get(tx + ',' + ty); if (b) return pick(b); if (U.panel) close();
+  if (D.place) { ghost(...snap(x, y)); if (mouse) put(); return; }
+  const b = G.hit(x, y); if (b) return pick(b); if (U.panel) close();
   if (!G.seen(tx, ty)) { pl.job = null; pl.tgt = [x, y]; V.follow = true; return; }
   const r = G.world.ruinsIn(tx - 1, ty - 1, tx + 1, ty + 1).find(q => !G.s.ruins[q.key] && Math.abs(q.x - tx) <= 1 && Math.abs(q.y - ty) <= 1); if (r) { pl.job = { ruin: r, p: 0 }; pl.tgt = [r.x + .5, r.y + 1.6]; return; }
   let q = G.dep(tx, ty), qx = tx, qy = ty; if (!q) for (const [i, j] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) { if (Math.hypot(x - tx - i - .5, y - ty - j - .5) < .85 && G.dep(tx + i, ty + j) && !G.occ.get((tx + i) + ',' + (ty + j))) { q = G.dep(tx + i, ty + j); qx += i; qy += j; break; } }

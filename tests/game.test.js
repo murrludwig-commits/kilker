@@ -24,7 +24,7 @@ test('Fortschritt: von null aus ist alles erreichbar, ohne Sackgasse', () => {
     for (const r in RES) if (NX.DEP.includes(r) && RES[r].hard <= tool && RES[r].cls !== 'fluid') add(have, r);
     if (NX.TOOLS[tool + 1] && all(NX.TOOLS[tool + 1].cost)) { tool++; ch = true; }
     for (const t of Object.values(TECH)) if (t.req.every(r => tech.has(r)) && (!t.pop || blds.has('hut'))) add(tech, t.id);
-    for (const b of Object.values(BLD)) if ((!b.req || tech.has(b.req)) && all(b.cost)) { add(blds, b.id); for (const r of b.mine?.res || []) add(have, r); }
+    for (const b of Object.values(BLD)) if ((!b.req || tech.has(b.req)) && (!b.req2 || tech.has(b.req2)) && all(b.cost)) { add(blds, b.id); for (const r of b.mine?.res || []) add(have, r); }
     for (const q of Object.values(REC)) if ((!q.req || tech.has(q.req)) && q.at.some(b => blds.has(b)) && all(q.in)) for (const o in q.out) if (o !== 'rp') add(have, o);
   }
   assert.deepEqual(Object.keys(TECH).filter(t => !tech.has(t)), []); assert.deepEqual(Object.keys(BLD).filter(t => !blds.has(t)), []); assert.deepEqual(Object.keys(RES).filter(t => !have.has(t)), []);
@@ -80,6 +80,26 @@ test('Spielstand: Speichern und Laden ergeben denselben Verlauf', () => {
 test('Maschinen mit mehreren Rezepten verbrauchen nichts ungefragt', () => {
   const G = new Game(Game.fresh(5)); rich(G); place(G, 'depot', 0, 0); run(G, 5); G.put(G.lnets[0], 'ironOre', 100); G.put(G.lnets[0], 'coal', 100);
   const f = place(G, 'furnace', 3, 0); run(G, 20); assert.equal(f.st, 'norec'); assert.equal(G.stock(f.ln, 'ironOre'), 100); G.setRec(f, 'iron'); run(G, 20); assert.ok(G.stock(f.ln, 'iron') > 0);
+});
+
+const flat = G => { G.world.terrain = () => 3; G.world.chunks.clear(); G.world.field = () => null; G.look(0, 0, 90); return G; };
+test('Freies Bauen: Viertelschritte ohne Überlappung', () => {
+  const G = flat(new Game(Game.fresh(5))); rich(G); const a = place(G, 'depot', 30, 30), b = place(G, 'depot', 32.25, 30.5);
+  assert.ok(!G.check('depot', 33.75, 30).ok); assert.ok(G.check('depot', 34.25, 30).ok); assert.equal(G.hit(32.1, 31), undefined); assert.equal(G.hit(31.9, 31), a); assert.equal(G.hit(32.3, 31), b); assert.equal(Game.load(NX.serialize(G)).s.b[1].x, 32.25);
+});
+test('Zugriffsrechte und Regeln steuern Anlagen', () => {
+  const G = flat(new Game(Game.fresh(5))); rich(G); const h = place(G, 'depot', 30, 30); run(G, 5); G.put(G.lnets[0], 'wood', 150); const w = place(G, 'workshop', 33, 30); G.setRec(w, 'plank');
+  h.dn = ['produktion']; run(G, 15); assert.equal(w.st, 'input'); h.dn = []; run(G, 10); assert.equal(w.st, 'ok'); h.rt = 1; run(G, 10); assert.equal(w.st, 'input'); h.rt = 2; run(G, 10); assert.equal(w.st, 'full'); h.rt = 0;
+  G.s.keep.wood = 1000; run(G, 10); assert.equal(w.st, 'input', 'Bauvorrat'); delete G.s.keep.wood; run(G, 6);
+  w.rule = { r: 'plank', op: '<', n: 20 }; run(G, 120); assert.equal(w.st, 'rule'); const p = G.stock(w.ln, 'plank'); assert.ok(p >= 20 && p < 24, 'Bretter ' + p); G.take(w.ln, 'plank', 10); run(G, 6); assert.equal(w.st, 'ok');
+});
+test('Bauarten: Leistung und Kosten unterscheiden sich wirklich', () => {
+  assert.ok(Object.keys(BLD).length > 200); const G = flat(new Game(Game.fresh(5))); rich(G); place(G, 'warehouse', 30, 30); run(G, 12); G.put(G.lnets[0], 'wood', 900); const o = {}; let x = 34;
+  for (const k of ['workshop_k', 'workshop', 'workshop_g']) { const w = o[k] = place(G, k, x, 30); x += 4; w.c = .99; G.setRec(w, 'plank'); } run(G, 10); assert.ok(o.workshop_k.eff < o.workshop.eff && o.workshop.eff < o.workshop_g.eff);
+});
+test('Laugung verbraucht Säure und verdoppelt den Ertrag', () => {
+  const G = new Game(Game.fresh(5)); rich(G); near(G, 'warehouse', -10, 6); run(G, 11); const m = near(G, 'leach', -14, 7); m.pick = 'copperOre'; near(G, 'burner', -10, 11); G.power = () => { for (const n of G.gnets) n.e.el.sat = [1, 1, 1]; }; for (const n of G.lnets) G.put(n, 'acid', 100); run(G, 60);
+  const dug = Object.values(G.s.dep).reduce((a, b) => a + b, 0), got = G.s.stat.made.copperOre; assert.ok(got > 20 && Math.abs(got - dug * 2) <= 1, `${got} aus ${dug}`); assert.ok(G.stock(m.ln, 'acid') < 100);
 });
 
 test('Forschung: Warteschlange und unbegrenzte Stufen', () => {
