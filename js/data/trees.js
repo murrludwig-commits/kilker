@@ -73,12 +73,23 @@ const PR_MORE = [ // danach endlos im Wechsel, jede Runde stärker
 ];
 const prCache = [];
 export const prestigeRow = n => (prCache[n] ??= n <= PR_LIST.length ? { n, name: PR_LIST[n - 1][0], fx: PR_LIST[n - 1][1] } : (() => { const i = n - PR_LIST.length - 1, k = Math.floor(i / 5) + 1, [name, f] = PR_MORE[i % 5]; return { n, name: `${name} ${k}`, fx: f(k) }; })());
+// Prestige-Baum: zusätzlich zur Liste. Jedes Prestige gibt so viele Punkte wie seine Nummer, ein Aufstieg setzt ihn zurück
+export const PR_TREE = [
+  N('p0', 'Krone des Neubeginns', 'all*5', 1, 1, 3, 0),
+  N('p1', 'Schwere Hände', 'click*100', 1, 3, 1, 1, ['p0']), N('p2', 'Viele Leben', 'rbn*3', 2, 3, 3, 1, ['p0']), N('p3', 'Volle Lager', 'res*1.5', 1, 3, 5, 1, ['p0']),
+  N('p4', 'Quell der Elemente', 'ess*1.4', 2, 3, 0, 2, ['p1']), N('p5', 'Guter Start', 'start=2', 2, 3, 2, 2, ['p1', 'p2']), N('p6', 'Tiefe Wurzeln', 'rbp+0.5', 3, 3, 4, 2, ['p2', 'p3']), N('p7', 'Weltensammler', 'mat*1.5', 2, 3, 6, 2, ['p3']),
+  N('p8', 'Riesentöter', 'bos*1.5', 3, 3, 1, 3, ['p4', 'p5']), N('p9', 'Eile der Äonen', 'speed*1.05', 3, 3, 3, 3, ['p5', 'p6']), N('p10', 'Weltmarkt', 'cost*1000', 3, 3, 5, 3, ['p6', 'p7']),
+  N('p11', 'Sonnenkrone', 'all*30', 5, 3, 2, 4, ['p8', 'p9']), N('p12', 'Stern des Glücks', 'luck*1.2', 4, 3, 4, 4, ['p9', 'p10']),
+  N('p13', 'Endloser Glanz', 'prm*100', 8, 0, 3, 5, ['p11', 'p12'], 1.3),
+];
 export const ASC_TREE = [
   N('a0', 'Höhere Sicht', 'all*1000', 1, 0, 3, 0, [], 1.5),
   N('a1', 'Reiner Geist', 'prm*1000', 1, 5, 1, 1, ['a0']), N('a2', 'Sternengedächtnis', 'keepmgr=1 keepauto=1', 2, 1, 3, 1, ['a0']), N('a3', 'Weltenwanderer', 'uni*2', 1, 5, 5, 1, ['a0']),
   N('a4', 'Vielfache Leben', 'rbp*3 rbc*10', 2, 5, .5, 2, ['a1']), N('a5', 'Offenes Archiv', 'keeprs=1 keepunl=1', 3, 1, 3, 2, ['a2']), N('a6', 'Sternenglück', 'luck*1.5', 2, 5, 5.5, 2, ['a3']),
   N('a7', 'Zeitlos', 'speed*1.15', 3, 5, 1, 3, ['a4', 'a5']), N('a8', 'Prestigestrom', 'prx=0.02', 3, 5, 5, 3, ['a5', 'a6']),
   N('a9', 'Schöpfer', 'ascm*100', 5, 0, 3, 4, ['a7', 'a8'], 1.5),
+  N('a10', 'Kernmeister', 'ess*1.5 bos*1.5', 3, 5, 1, 5, ['a9']), N('a11', 'Weltenformer', 'mat*2', 3, 5, 3, 5, ['a9']), N('a12', 'Eiserne Ketten', 'chn*2 fus*2', 3, 5, 5, 5, ['a9']),
+  N('a13', 'Jenseits', 'all*1000 speed*1.03', 8, 0, 3, 6, ['a10', 'a11', 'a12'], 1.5),
 ];
 
 // Früherer Wiedergeburtsbaum: [Kosten, Kostenfaktor]. Ältere Stände bekommen alles erstattet.

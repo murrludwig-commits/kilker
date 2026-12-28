@@ -4,7 +4,12 @@ import * as G from './engine.js';
 import * as SV from './save.js';
 import * as K from './extras.js';
 import * as E from './data/extras.js';
+import * as N from './kern.js';
+import * as M from './multi.js';
+import * as T from './story.js';
+import { ELEM } from './data/kern.js';
 import * as P2 from './ui/pages2.js';
+import * as P3 from './ui/pages3.js';
 import { R_NODES } from './data/trees.js';
 import * as C from './ui/cosmos.js';
 import * as FX from './ui/fx.js';
@@ -17,8 +22,10 @@ import { petSvg } from './ui/scenes.js';
 import { MACHINES, CHAINS } from './data/upgrades.js';
 import { RELICS } from './data/relics.js';
 import { SECRETS } from './data/goals.js';
+import { TITLES } from './data/kern.js';
 import { universe } from './data/universes.js';
 import { describe } from './data/effects.js';
+import { EVENTS } from './data/multi.js';
 
 const vTop = new View($('#top')), vNav = new View($('#nav')), vCore = new View($('#coreinfo')), vPage = new View($('#page'));
 let ready = false, palU = '';
@@ -74,12 +81,20 @@ const A = {
     if (k === 'dig') { const d = K.dig(+v); if (!d) return false; SFX.play(d.v ? 'coin' : 'rock'); toast(['Nur Erde', 'Ein Relikt!', 'Reliktstaub', 'Eine Münze'][d.v] + (d.done ? ' Neues Feld abgesteckt.' : ''), d.v === 1 ? 'gold' : ''); gift(d.r); return true; }
   },
   pair: d => K.setPair(+d), reroll: d => { const m = K.reroll(+d); if (m) toast(`${E.MNAMES[m.n]} übernimmt: ${E.MRANK[m.r][0]}`, m.r > 1 ? 'gold' : ''); return !!m; }, choose: i => { const ok = K.choose(+i); if (ok) { C.burst(80); SFX.play('open'); toast(`Gewählt: ${E.PICKS[i].name}`, 'gold'); } return ok; },
-  trial: i => ask('Prüfung beginnen?', `<p>${E.TRIALS[i][1]}. Dein aktueller Durchlauf beginnt von vorn, ohne Belohnung.</p>`, 'Beginnen', () => { SV.backup('Vor Prüfung'); K.startTrial(+i); redraw(); }), visit: u => { K.visit(+u); ui.uni = +u; toast('Willkommen in ' + universe(+u).name); C.burst(120); },
+  trial: i => ask('Prüfung beginnen?', `<p>${E.TRIALS[i][1]}. Dein aktueller Durchlauf beginnt von vorn, ohne Belohnung.</p>`, 'Beginnen', () => { SV.backup('Vor Prüfung'); K.startTrial(+i); redraw(); }), visit: u => { u = +u; if (u === G.cu() || !M.isKnown(u)) return; SFX.play('portal'); FX.sequence('portal', universe(u).pal, () => { K.visit(u); ui.uni = u; draw(); }, () => [universe(u).name, `Erkundung Stufe ${M.W(u).lv}`], u); },
   mega: () => { const ok = K.buildMega(); if (ok) toast('Der Bau hat begonnen'); return ok; }, meld: x => { const m = K.meld(+x); if (m) { m.at = Date.now(); ui.pull = m; gift(m); } return !!m; }, vit: id => { const ok = K.vitrine(+id); if (!ok) toast('Die Vitrine ist voll'); $('#dlg').close(); },
   dep: i => K.deposit(+i), wd: i => { const w = K.withdraw(+i); if (w) { toast(w.early ? 'Abgebrochen, dein Einsatz ist zurück' : `Ausgezahlt: ${fmtL(w.l)} Urenergie`, w.early ? '' : 'gold'); SFX.play('coin'); } return !!w; }, loan: i => { const ok = K.loan(+i); if (ok) toast('Kredit ausgezahlt'); return ok; }, trade: (i, n) => { const k = K.trade(+i, +n); if (k) SFX.play('coin'); return k; }, shop: k => { const x = K.shop(+k); if (x?.list) { x.at = Date.now(); ui.pull = x; gift(x); } return !!x; },
   trip: i => { P2.u2.trip = +i; }, send: s => K.send(+s, P2.u2.trip), land: s => { const l = K.land(+s); if (!l) return false; l.r.at = Date.now(); ui.pull = l.r; dialog('Expedition zurück: ' + l.name, `<p>${l.r.k} ${l.r.k === 1 ? 'Relikt' : 'Relikte'}, ${l.coins} Münzen und ein Schub Urenergie.</p><p>${l.r.list.slice(0, 8).map(x => esc(RELICS[x.id].name)).join(', ')}</p>`, [['Einpacken', null, 'hot']]); gift({ list: l.r.list.slice(0, 1) }); return true; },
   ptype: i => { P2.u2.ptype = +i; }, planet: () => { const ok = K.addPlanet(P2.u2.ptype, $('#pname')?.value.trim()); if (ok) { toast('Eine neue Welt ist entstanden', 'gold'); SFX.play('open'); } return ok; }, grow: i => K.growPlanet(+i), adopt: i => { const ok = K.adopt(+i, $('#petname')?.value.trim() || ''); if (ok) { SFX.play('pet'); toast(`${G.S.x.pet.name} gehört jetzt zu dir`, 'gold'); } return ok; }, feed: () => { const ok = K.feed(); if (ok) SFX.play('pet'); return ok; }, hug: () => { const ok = K.hug(); if (ok) { SFX.play('pet'); C.burst(20); } return ok; },
   lexc: i => { P2.u2.lex = +i; }, theme: i => { G.S.set.theme = +i; if (++G.S.x.theme >= 5) G.secret(26); applySettings(); applyUniverse(); redraw(); },
+  el: i => { i = +i; const m = P3.u3.mix; P3.u3.mix = m.includes(i) ? m.filter(x => x !== i) : [...m, i].slice(-3); },
+  react: () => { const r = N.react(P3.u3.mix); if (!r) return false; if (!r.r) { toast(r.near ? 'Verpufft. Aber da war etwas … zwei der drei stimmen.' : 'Verpufft. Diese drei finden nicht zusammen.'); SFX.play('miss'); } return !!r.r; },
+  pickr: id => { P3.u3.mix = [...id].map(Number); $('#page').scrollTo?.({ top: 0, behavior: 'smooth' }); }, book: i => { P3.u3.book = +i; }, kup: i => N.buyKup(+i), kauto: () => N.setAuto([...P3.u3.mix].sort((a, b) => a - b).join('')), kautot: () => { G.S.k.auto.on ^= 1; },
+  gather: () => { const n = M.gather(); SFX.play('orb', 3); return Math.max(1, Math.round(n)); }, wm: (u, i) => M.buyMach(+u, +i), giga: u => { const r = M.buyGiga(+u); if (r) { C.burst(200); SFX.play('win'); toast('Die Riesenmaschine wächst', 'gold'); } return r; }, wboss: () => { if (!M.fightBoss()) return false; go('home'); }, bm: () => M.buyBm(), gate: () => { const r = M.buildGate(); if (r) { C.burst(120); SFX.play('portal'); toast('Ein neues Dimensionstor steht', 'gold'); } return r; }, mat: i => M.craft(+i),
+  exch: n => { const a = P3.u3.tr.a.split(',').map(Number), b = P3.u3.tr.b.split(',').map(Number), got = M.exchange(a, b, n === 'max' ? Math.floor(M.W(a[0]).r[a[1]]) : +n); if (got) toast(`${fmt(got)} erhalten`, 'gold'); return !!got; },
+  ev: k => { const r = M.evAct(k); if (r) toast(r, 'gold'); if (K.boss) go('home'); SFX.play('orb', 5); return true; },
+  aion: () => talk(true), advise: () => dialog('AION', `<p>${T.advice()}</p>`, [['Verstanden', null, 'hot']]), recall: () => dialog('AION', `<p>${esc(T.memory())}</p>`, [['Weiter', null, 'hot']]), title2: i => { const n = TITLES[i][0]; G.S.k.title = G.S.k.title === n ? '' : n; },
+  final: () => { if (T.finStart()) { SV.backup('Vor dem letzten Kampf'); SFX.play('boss'); P3.finalView(); } }, lastq: () => P3.lastQuestion(k => { SV.backup('Vor dem Ende'); T.finish(k); }), replay: k => P3.endingView(k, false), world: k => { T.setWorld(G.S.st.world === k ? '' : k); }, rewind: () => ask('Zeitlinie neu beginnen?', '<p>AION stellt dir alle Fragen noch einmal. Dein Fortschritt, deine Welten und deine Enden bleiben vollständig erhalten.</p>', 'Neu beginnen', () => { T.rewind(); redraw(); talk(true); }),
   hq: k => { ui.hq = k; }, sk: (k, i) => { ui.sks = [+k, +i, G.S.sk.s]; const t = G.skTop(), r = G.buySk(+k, +i); if (r && G.skTop() > t) { ui.skv = null; toast(`Bahn ${G.skTop() + 1} geöffnet`, 'gold'); C.burst(24); SFX.play('mile'); } return r; },
   all: (k, v) => {
     const n = K.ALL[k](v); if (!n) { toast('Dafür reichen die Mittel noch nicht'); return false; }
@@ -111,11 +126,14 @@ const A = {
   cup: async () => toast(await SV.cloudSave() ? 'In der Cloud gesichert' : 'Cloud nicht erreichbar'), cdown: async () => { const o = await SV.cloudLoad(); o ? ask('Cloud-Stand laden?', `<p>Stand vom ${new Date(o.at).toLocaleString('de-DE')} mit ${time(o.play)} Spielzeit. Dein lokaler Stand wird vorher gesichert.</p>`, 'Laden', () => adopt(o, 'Vor Cloud-Laden'), true) : toast('Kein Cloud-Stand gefunden'); },
   wipe: () => ask('Spielstand wirklich löschen?', '<p>Du beginnst ganz von vorn. Ein Backup bleibt unter Einstellungen erhalten.</p>', 'Löschen', () => { SV.backup('Vor dem Löschen'); G.setState(G.fresh()); SV.save(); refresh(); go('home'); }, true),
 };
+// AION meldet sich: Symbole warten auf dich, nur große Momente öffnen sich von selbst
+let talkT = 0;
+function talk(force = false) { const l = T.next(); if (!l || !$('#story').hidden || $('#dlg').open || FX.playing() || K.boss || T.fin) return; if (!force && l.kind !== 'h' && l.kind !== 'x') return; SFX.play('aion'); P3.speak(l, () => { redraw(); SV.save(); }); }
 const gift = r => { for (const f of (r?.list || []).slice(0, 3)) FX.relicCard(RELICS[f.id]); if (r) SFX.play('relic', 4); };
 function adopt(o, label) { SV.adopt(o, label); refresh(); toast('Spielstand geladen'); }
 function refresh() { palU = ''; ui.uni = 0; ui.dept = 1; ui.pull = null; clearOrb(); applySettings(); vTop.key = vCore.key = null; ui.sks = ui.skv = null; petKey = ''; last = Date.now(); redraw(); }
-const HUE = { buy: 46, sk: 95, skall: 95, all: 46, du: 175, mgr: 205, rs: 200, mc: 215, um: 280, tech: 300, nbuy: 160, gild: 48, draw: 320, evo: 130, g: 20, dep: 50, loan: 5, trade: 120, shop: 48, planet: 265, grow: 265, feed: 340, hug: 340, mega: 30, pair: 60, choose: 285 }; // Farbe je Kaufart
-const FEEL = new Set(['all', 'g', 'dep', 'loan', 'trade', 'shop', 'planet', 'grow', 'feed', 'hug', 'mega', 'pair', 'choose', 'land', 'send', 'buy', 'sk', 'skall', 'gild', 'du', 'mgr', 'rs', 'mc', 'um', 'tech', 'nbuy', 'autou', 'draw', 'evo', 'claim', 'fuse', 'chain']); // Käufe mit sichtbarer Rückmeldung
+const HUE = { buy: 46, sk: 95, skall: 95, all: 46, du: 175, mgr: 205, rs: 200, mc: 215, um: 280, tech: 300, nbuy: 160, gild: 48, draw: 320, evo: 130, g: 20, dep: 50, loan: 5, trade: 120, shop: 48, planet: 265, grow: 265, feed: 340, hug: 340, mega: 30, pair: 60, choose: 285, react: 20, kup: 280, gather: 160, wm: 165, giga: 45, gate: 260, mat: 30, bm: 350, exch: 48, ev: 190 }; // Farbe je Kaufart
+const FEEL = new Set(['react', 'kup', 'gather', 'wm', 'giga', 'gate', 'mat', 'bm', 'exch', 'ev', 'all', 'g', 'dep', 'loan', 'trade', 'shop', 'planet', 'grow', 'feed', 'hug', 'mega', 'pair', 'choose', 'land', 'send', 'buy', 'sk', 'skall', 'gild', 'du', 'mgr', 'rs', 'mc', 'um', 'tech', 'nbuy', 'autou', 'draw', 'evo', 'claim', 'fuse', 'chain']); // Käufe mit sichtbarer Rückmeldung
 function act(str, el) {
   const [n, ...a] = str.split('|'), feel = FEEL.has(n) && el?.isConnected, box = feel && el.getBoundingClientRect(), v = A[n]?.(...a); G.recalc(); draw();
   if (!feel || v === false || v === 0) return;
@@ -151,6 +169,7 @@ document.addEventListener('change', e => {
   if (x.dataset.c) { G.S.auto[x.dataset.c].cfg = +x.value; x.blur(); }
   if (x.dataset.mod !== undefined && x.value !== '') { const ok = K.setMod(+x.dataset.mod, +x.value); toast(ok ? 'Bauteil eingesetzt' : 'Dafür reichen die Maschinenteile nicht'); x.blur(); redraw(); }
   if (x.dataset.pname !== undefined) { K.namePlanet(+x.dataset.pname, x.value.trim() || 'Namenlos'); x.blur(); redraw(); }
+  if (x.dataset.tr) { P3.u3.tr[x.dataset.tr] = x.value; x.blur(); redraw(); }
   if (x.id === 'st') { ui.st = x.value; x.blur(); redraw(); }
   if (x.id === 'custom') { const n = Math.floor(Number(x.value.replace(/\D/g, ''))); G.S.set.custom = Math.min(1e9, Math.max(1, n || 1)); if (n === 1234) G.secret(6); x.value = G.S.set.custom; }
 });
@@ -203,6 +222,17 @@ G.on((type, d) => {
     case 'lane': toast(`Ast vollendet: ${d.name}, ${describe(d.fx, false)}`, 'gold'); C.burst(200); break;
     case 'boss': go('home'); toast(`${d.name} greift an!`, 'bad'); SFX.play('boss'); document.body.classList.add('fight'); break;
     case 'bossend': document.body.classList.remove('fight'); if (d.win) { toast(`${d.b.name} besiegt!`, 'gold'); C.burst(260); FX.shake(12); SFX.play('win'); gift(d.r); } else { toast(`${d.b.name} ist entkommen`, 'bad'); SFX.play('lose'); } break;
+    case 'react': { const [a, b] = d.r.el; C.react(ELEM[a].hue, ELEM[b].hue); if (!d.auto) SFX.play('react', a + b); if (d.neu) { toast(`Neue Reaktion: ${d.r.name}`, 'gold'); if (d.r.secret) { C.burst(240); SFX.play('open'); } } else if (!d.auto) toast(`${d.r.name}${d.chain > 1 ? `, Kette ${d.chain}` : ''}`); if (d.opp && (G.S.set.shake ?? 1)) FX.shake(7); if (d.chain >= 10) G.secret(28); if (d.st) { toast(`Seltener Kernzustand: ${d.st.name}. ${d.st.text}`, 'gold'); G.secret(27); C.react(d.st.hue, d.st.hue + 40, 20000); } gift(d.extra); break; }
+    case 'overload': toast(`Überladung Stufe ${d.n}! ${d.name}: ${d.text}`, 'bad'); C.react(0, 40, 6000); C.burst(300); SFX.play('over', d.n); if (G.S.set.shake ?? 1) FX.shake(10 + d.n * 3); if (d.rare !== null) toast(['Kernschmelze: eine halbe Stunde Produktion auf einmal', 'Splitterregen!', 'Ein Riss im Raum flackert …'][d.rare], 'gold'); break;
+    case 'event': toast(`${EVENTS[d.t][0]} in ${universe(d.u).name}`, 'gold'); SFX.play(d.t === 4 || d.t === 0 ? 'boss' : 'open'); break;
+    case 'explore': toast(`${universe(d.u).name}: Erkundung Stufe ${d.lv}`, 'gold'); C.burst(50); break;
+    case 'secretuni': toast(`Geheimes Universum entdeckt: ${universe(d).name}`, 'gold'); if (d < 107) G.secret(29); C.burst(300); SFX.play('portal'); break;
+    case 'giftlist': gift(d); if (G.S.m.calm >= 3) G.secret(30); break;
+    case 'story': SFX.play('goal'); break;
+    case 'phase': SFX.play('over', d); break; case 'finatk': SFX.play('boss'); break; case 'finhurt': SFX.play('lose'); $('#story')?.animate([{ transform: 'translate(-9px,4px)' }, { transform: 'translate(8px,-5px)' }, { transform: 'none' }], 260); break;
+    case 'finlose': P3.closeLayer(); SFX.play('lose'); dialog('AION ist zu stark', '<p>Noch. Du verlierst nichts und kannst es sofort wieder versuchen. Achte darauf, wogegen er gerade verwundbar ist, und wehre seine Angriffe mit den Schilden ab.</p>', [['Später', null], ['Noch einmal', () => { setTimeout(() => A.final()); }, 'hot']]); break;
+    case 'finwin': SFX.play('win'); C.burst(400); setTimeout(() => { P3.closeLayer(); A.lastq(); }, 500); break;
+    case 'ending': SFX.play('ascend'); P3.endingView(d.e, d.neu, () => { go('story'); SV.save(); }); break;
     case 'research': toast(`Erforscht: ${R_NODES[d.id].name}${d.msg ? `. Zufallsfund: ${d.msg}` : d.r ? '. Zufallsfund: ein Relikt' : ''}`, d.msg || d.r ? 'gold' : ''); gift(d.r); break;
     case 'mega': toast(`Weltmaschine: ${E.MEGA[d]} ist fertig`, 'gold'); C.burst(200); break;
     case 'petup': toast(`${G.S.x.pet.name} erreicht Level ${d}`); break;
@@ -272,9 +302,9 @@ function loop() {
   if ((bakT += dt) >= 3600) { bakT = 0; SV.backup('Stündlich'); }
   if ((cloudT += dt) >= 120) { cloudT = 0; SV.cloudSave(); }
   if (document.hidden) return;
-  orbs(dt); ring(); weak(dt); meteors(dt); petDraw(); if (down) { core.classList.add('charge'); core.style.setProperty('--chg', Math.min(1, Math.max(0, (performance.now() - down) / 1000 - .4) / 2.6)); } if ((trackT += dt) > 5) { trackT = 0; K.track(); }
+  T.finTick(dt); if ((talkT += dt) > 2 && $('#story').hidden) { talkT = 0; T.check(); talk(); } if ($('#story').hidden) { orbs(dt); weak(dt); meteors(dt); } ring(); petDraw(); if (down) { core.classList.add('charge'); core.style.setProperty('--chg', Math.min(1, Math.max(0, (performance.now() - down) / 1000 - .4) / 2.6)); } if ((trackT += dt) > 5) { trackT = 0; K.track(); }
   const nd = $('#needle'); if (nd) nd.style.left = G.resoPos() * 100 + '%';
-  if ((uiT += dt) >= .2) { uiT = 0; draw(); } else vTop.update();
+  if ((uiT += dt) >= (G.S.set.calm ? 1 : .2)) { uiT = 0; draw(); } else if (!G.S.set.calm) vTop.update();
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { SV.save(); SV.cloudSave(); } else loop(); });
 addEventListener('pagehide', () => SV.save());
@@ -294,4 +324,4 @@ async function start() {
   self.claude?.hot?.snapshot?.(() => { SV.save(); return {}; });
 }
 start();
-if (/[?&]dev\b/.test(location.search)) self.EU = { G, SV, C, K, FX, P2, go, draw, act, explain }; // nur zum Testen: index.html?dev
+if (/[?&]dev\b/.test(location.search)) self.EU = { G, SV, C, K, N, M, T, FX, P2, P3, go, draw, act, explain }; // nur zum Testen: index.html?dev

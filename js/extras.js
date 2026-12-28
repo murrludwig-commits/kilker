@@ -9,6 +9,7 @@ import { universe } from './data/universes.js';
 import { R_NODES } from './data/trees.js';
 import { ACHS, MEDALS } from './data/goals.js';
 import * as E from './data/extras.js';
+import { world } from './data/multi.js';
 const S = () => G.S, x = () => G.S.x, now = () => G.S.t, rnd = n => Math.floor(Math.random() * n), lg = Math.log10;
 const emit = (t, d) => G.emit(t, d);
 export const wait = end => Math.max(0, end - now());
@@ -48,6 +49,7 @@ export function dig(k) { // Ausgrabung: 1 Relikt, 2 Staub, 3 Münze, Zehner = sc
   if (v === 1) r = G.draw(1, 1, true); if (v === 2 && G.rate[16] > -Infinity) G.gain(16, D.log(G.rate[16] + lg(120))); if (v === 3) coin(1);
   const done = !d.g.includes(1); if (done) { d.g = null; coin(1); } return { v, r, done };
 }
+export const addCoins = n => { x().bank.coins += n; };
 const coin = n => { x().bank.coins += n; };
 
 // ───────── Klicken, Boss, Ereignisse
@@ -57,11 +59,19 @@ export const bossReady = () => S().ct.click >= 100 && !boss && x().boss.cd <= no
 export const uBossOpen = () => G.ascIn() === 2 && !x().boss.ub[S().u];
 export function startBoss(uni = false) {
   if (boss || (uni ? !uBossOpen() : !bossReady()) || G.clickL === -Infinity) return false;
-  boss = { uni, u: S().u, i: uni ? (S().u - 1) % 6 : x().boss.n % 8, name: uni ? E.UBOSS[(S().u - 1) % 6] : E.BOSSES[x().boss.n % 8], hp: 1, max: G.clickL + lg(uni ? 260 : 130 + Math.min(120, x().boss.n * 6)), end: now() + (uni ? 45 : 30), start: now() };
+  boss = { uni, u: S().u, mech: uni ? (S().u - 1) % 6 : 0, i: uni ? (S().u - 1) % 6 : x().boss.n % 8, name: uni ? E.UBOSS[(S().u - 1) % 6] : E.BOSSES[x().boss.n % 8], hp: 1, max: G.clickL + lg(uni ? 260 : 130 + Math.min(120, x().boss.n * 6)), end: now() + (uni ? 45 : 30), start: now() };
   emit('boss', boss); return true;
 }
+export function fight(o) { // Kampf mit eigener Belohnung (Weltbosse, Invasionen)
+  if (boss || G.clickL === -Infinity) return false; boss = { ...o, uni: false, u: G.cu(), hp: 1, max: G.clickL + lg(o.hp), end: now() + o.sec, start: now() }; emit('boss', boss); return true;
+}
+export const hooks = { dmg: () => 1 };
+export const mechState = (b = boss) => { // [Schadensfaktor, Hinweis] je nach Eigenheit des Gegners
+  if (!b) return [1, '']; const t = now() - b.start, d = b.end - b.start;
+  switch (b.mech) { case 1: return t % 8 < 2.6 && t > 3 ? [.08, 'Eispanzer! Warte kurz.'] : [1.4, 'Der Panzer ist offen!']; case 2: return [1.1, 'Er heilt sich. Nicht nachlassen!']; case 3: return Math.sin(t * 2.6) > 0 ? [2, 'Jetzt!'] : [.4, 'Warte auf den Takt …']; case 4: return t > d * .66 ? [3, 'Verwundbar! Alles geben!'] : [.6, 'Noch ist er zäh.']; case 5: return Math.floor(t / 4) % 2 ? [.15, 'Schatten: Er ist geschützt.'] : [2, 'Licht: Jetzt treffen!']; default: return [1, '']; }
+};
 function endBoss(win) {
-  const b = boss; boss = null; if (!b.uni) x().boss.cd = now() + (win ? 600 : 240);
+  const b = boss; boss = null; if (b.win) { let r = null; if (win) { r = b.win(); G.dirty(); } else b.lose?.(); emit('bossend', { win, b, r }); return; } if (!b.uni) x().boss.cd = now() + (win ? 600 : 240);
   if (!win) { emit('bossend', { win, b }); return; }
   let r = null; G.burst(b.uni ? 3600 : 900); if (now() - b.start < 8) G.secret(18);
   if (b.uni) { x().boss.ub[b.u] = 1; coin(20); r = G.draw(2, 3, true); } else { x().boss.n++; coin(3); r = G.draw(0, 1, true); }
@@ -119,7 +129,8 @@ export const trialTier = i => x().tr[i] || 0;
 export function startTrial(i) { if (!S().ct.pr || S().ch.act || trialTier(i) >= 5) return false; G.startCh(0, i); return true; }
 
 // ───────── Universen
-export function visit(u) { if (u < 1 || u > S().u) return false; x().vis = u === S().u ? 0 : u; S().mech = {}; G.recalc(); return true; }
+export const lawOf = u => (world(u).lawFx ? [world(u).law, world(u).lawFx] : E.LAWS[(u - 1) % 6]);
+export function visit(u) { if (u < 1 || u > S().u && !S().m.sec.includes(u)) return false; if (boss?.world) return false; x().vis = u === S().u ? 0 : u; S().mech = {}; G.recalc(); return true; }
 
 // ───────── Manager, Maschinen, Riesenmaschine
 export const rollMgr = () => { let w = Math.random() * 100, r = 0; while (r < 3 && (w -= E.MRANK[r][2]) > 0) r++; return { n: rnd(E.MNAMES.length), r, a: rnd(E.MSKILL.length) }; };
@@ -148,6 +159,7 @@ export function namePlanet(i, n) { x().sol[i].n = n.slice(0, 18); if (/^erde$/i.
 export function growPlanet(i) { const p = x().sol[i]; if (!p || S().res[9].log10() < growCost(p)) return false; G.pay(9, D.log(growCost(p))); p.l++; G.dirty(); return true; }
 
 // ───────── Lexikon und Rekorde
+export const LEX = []; // weitere Rubriken aus anderen Modulen
 export function lexicon() { // [Rubrik, [Name, Text, entdeckt, Bild]]
   const s = S(), stage = G.stageNo();
   return [
@@ -159,6 +171,7 @@ export function lexicon() { // [Rubrik, [Name, Text, entdeckt, Bild]]
     ['Relikt-Sets', E.RSETS.map(q => [q.name, `${q.ids.length} zusammengehörige Relikte`, setFull(q), { relic: q.ids[0] }])],
     ['Begleiter', E.PETS.map(([n, , , t], i) => [n, `Ein Haustier, ${t}.`, x().pet.kind === i, { pet: i }])],
     ['Kern', ['Urfunke', 'Teilchenwolke', 'Atom', 'Molekül', 'Kristall', 'Weltmaschine', 'Planet', 'Stern', 'Galaxie', 'Schwarzes Loch', 'Universum', 'Multiversum'].map((n, i) => [n, 'Eine Gestalt deines Kerns.', stage >= i || (x().seen.core || 0) >= i, { hue: 40 + i * 25 }])],
+    ...LEX.flatMap(f => f()),
   ];
 }
 export const lexCount = () => { let a = 0, b = 0; for (const [, l] of lexicon()) for (const e of l) { b++; a += e[2]; } return [a, b]; };
@@ -191,7 +204,7 @@ X.dyn.push((add, raw) => {
   if (s.unl[11]) add('Galaxien-Ausrichtung', E.GAL[X0.gal][1]);
   { const l = clickLevel(); if (l) raw('Klick-Level', { click: l * .06, all: lg(1 + .02 * l) }); }
   if (X0.nova.end > t) add('Supernova-Stunde', 'all*2 res*2 click*2');
-  raw('Gesetz des Universums', E.LAWS[(G.cu() - 1) % 6][1]);
+  raw('Gesetz des Universums', lawOf(G.cu())[1]);
   if (X0.bank.debt > 0) raw('Kreditrate', { all: -lg(2) });
   if (X0.over.end > t) add('Überlastung', 'fus*3'); else if (X0.over.cd - 120 > t) raw('Maschinen kühlen ab', { fus: -lg(2) });
 });
@@ -199,7 +212,7 @@ X.speed.push(() => (S().ct.run + S().ct.pr > 0 && x().pk > 0 && G.L() < x().pk ?
 X.mach.push((m, v) => { const p = x().mod[m]?.p; if (p === undefined) return null; const t = E.PARTS[p][1]; return [t, v * .35 * ({ luck: .12, res: .4, speed: .05 }[t] || 1)]; });
 X.gate.push(() => G.ascIn() !== 2 || !!x().boss.ub[S().u]);
 X.click.push((r, auto) => {
-  if (auto) return; x().clk++; if (boss && !r.v.zero) { boss.hp -= 10 ** (r.v.log10() - boss.max); if (boss.hp <= 0) endBoss(true); }
+  if (auto) return; x().clk++; if (boss && !r.v.zero) { boss.hp -= 10 ** (r.v.log10() - boss.max) * mechState()[0] * hooks.dmg(); if (boss.hp <= 0) endBoss(true); }
   if (!r.v.zero) rec('hit', r.v.log10());
 });
 X.tick.push((dt, off) => {
@@ -213,6 +226,7 @@ X.tick.push((dt, off) => {
   }
   if (X0.mega.end && t >= X0.mega.end) { X0.mega.end = 0; X0.mega.i++; G.dirty(); emit('mega', X0.mega.i - 1); }
   if (X0.pet.kind >= 0) { const l = petLevel(); X0.pet.xp += dt / 60; if (petLevel() > l) { G.dirty(); if (!off) emit('petup', petLevel()); } }
+  if (boss?.mech === 2) boss.hp = Math.min(1, boss.hp + dt * .012);
   if (boss && t > boss.end) endBoss(false);
   while (X0.steps < 4 && !s.ch.act && G.L() >= E.STEPS[X0.steps][0] * G.prReq()) { const i = X0.steps++; if (i % 2) { const r = G.draw(0, 1, true); emit('step', { i, r }); } else emit('step', { i }); G.dirty(); }
   if (s.asc || s.ct.pr) X0.seen.core = Math.max(X0.seen.core || 0, G.stageNo());
@@ -250,6 +264,6 @@ export const ALL = {
   bank: () => E.TERMS.reduce((n, _, i) => { const d = x().bank.dep.find(q => q.i === i); if (d && d.end <= now() && withdraw(i)) n++; return n; }, 0) + [2, 1, 0].reduce((n, i) => n + (deposit(i) ? 1 : 0), 0),
   shop: () => { let n = 0; while (n < 200 && shop(0)) n++; return n; },
   borse: () => { let n = 0; const st = x().bank.st; [0, 1, 2].sort((a, b) => st[b].p - st[a].p).forEach((i, k) => { n += trade(i, Math.floor(x().bank.coins / (3 - k) / st[i].p)); }); return n; },
-  rt: () => treeAll('rt'), at: () => treeAll('at'),
+  rt: () => treeAll('rt'), at: () => treeAll('at'), pb: () => treeAll('pb'),
   uni: u => { u = +u; let n = 0; if (!G.uniOpen()) return 0; for (let go = true; go && n < 500;) { go = false; let b = -1, c = Infinity; for (let i = 0; i < 6; i++) { const s = G.techState(u, i); if (s.ok && s.cost < c) { c = s.cost; b = i; } } if (b >= 0 && G.buyTech(u, b)) { n++; go = true; } } for (let i = 3; i >= 0; i--) n += G.buyUm(u, i, 'max'); return n; },
 };

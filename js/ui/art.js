@@ -1,6 +1,7 @@
 // SVG-Grafik: Menüsymbole, erzeugte Reliktbilder, Maschinen
 import { RARITIES } from '../data/relics.js';
 const I = {
+  star: '<circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-20 12 12)"/><circle cx="21" cy="8.500" r="1.500"/>',
   bank: '<path d="M3 9l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/>', coin: '<circle cx="12" cy="12" r="9"/><path d="M14.500 9a3.500 3.500 0 1 0 0 6"/>', ship: '<path d="M12 2c4 3 5 8 5 12l3 4h-5l-3 4-3-4H4l3-4c0-4 1-9 5-12z"/><circle cx="12" cy="10" r="2"/>', paw: '<ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="5.500" cy="10.500" r="2"/><circle cx="9.500" cy="6" r="2"/><circle cx="14.500" cy="6" r="2"/><circle cx="18.500" cy="10.500" r="2"/>', book: '<path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1zM12 5v15"/>',
   home: '<circle cx="12" cy="12" r="3.5"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(35 12 12)"/>', prod: '<path d="M3 21V10l6 4v-4l6 4V5h6v16z"/>', dept: '<path d="M3 5h5v5H3zM16 5h5v5h-5zM3 13h5v6H3zM9.5 13h5v6h-5zM16 13h5v6h-5z"/>',
   up: '<path d="M12 3l7 8h-4v5H9v-5H5zM9 19.500h6"/>', mach: '<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.600l2.8 2.800M15.6 15.600l2.8 2.800M5.6 18.400l2.8-2.800M15.6 8.400l2.8-2.8"/>', auto: '<rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 4v4M9 13v1M15 13v1M2 12v4M22 12v4"/>',

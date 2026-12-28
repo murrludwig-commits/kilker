@@ -8,7 +8,7 @@ export const MULT = { // werden als log10 aufsummiert
   ucost: 'Preise im Urenergie-Skilltree geteilt durch', rcost: 'Forschungskosten geteilt durch', uni: 'Universumswährungen',
   fus: 'Maschinenwirkung', mgr: 'Managerwirkung', luck: 'Reliktglück', speed: 'Spielgeschwindigkeit', off: 'Offline-Ertrag',
   rbp: 'Wiedergeburtsbonus', rbc: 'Wiedergeburtspreis geteilt durch', rbn: 'Erhaltene Wiedergeburten', prm: 'Prestige-Multiplikator', ascm: 'Aufstiegsbonus', evp: 'Ereignisstärke', chn: 'Kettenwirkung',
-  orbx: 'Ertrag der Kernfunken', rdis: 'Preise im Wiedergeburtsbaum geteilt durch',
+  ess: 'Essenz im Kernlabor', mat: 'Weltressourcen', bos: 'Schaden gegen Riesen', orbx: 'Ertrag der Kernfunken', rdis: 'Preise im Wiedergeburtsbaum geteilt durch',
 };
 export const ADD = { // werden addiert
   crit: ['Kritische Chance', '%'], critx: ['Kritischer Multiplikator', 'x'], cps: ['Klick erhält Anteil der Sekundenproduktion', '%'], offh: ['Offline-Dauer', 'Std'],

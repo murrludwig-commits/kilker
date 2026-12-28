@@ -112,6 +112,8 @@ function sizeCore() { const b = cv.getBoundingClientRect(); if (!b.width) { CW =
 export function init(bgEl, coreEl) { bg = bgEl; cv = coreEl; bx = bg.getContext('2d', { alpha: false }); GLV.init(document.getElementById('coregl')); cx = cv.getContext('2d'); pc = document.getElementById('coreplant'); px = pc?.getContext('2d'); addEventListener('resize', resize); new ResizeObserver(sizeCore).observe(cv); resize(); requestAnimationFrame(frame); }
 export function setPalette(p) { pal = p; coreCol = p.a; coreCol2 = p.b; GLV.colors(p.a, p.b); if (bg) makeNebula(); }
 export function setQuality(v) { q = v; if (!v) GLV.clear(); resize(); sizeCore(); }
+// Eine Reaktion färbt den Kern um und lässt ihn aufglühen
+export function react(h1, h2, ms = 2600) { const c = h => { const f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (.62 - .36 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); }; coreCol = c(h1); coreCol2 = c(h2); GLV.colors(coreCol, coreCol2); heat = 1; burst(70); clearTimeout(react.t); react.t = setTimeout(() => { if (!pal) return; coreCol = pal.a; coreCol2 = pal.b; GLV.colors(pal.a, pal.b); }, ms); }
 export const setStage = s => { if (s !== stage) { prev = stage; stage = s; tr = CW && !reduce.matches ? 0 : 1; } };
 
 // Klickspuren: Funken, Sterne, Ringe, Herzen, Konfetti, Blitze

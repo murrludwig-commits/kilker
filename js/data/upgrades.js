@@ -4,6 +4,7 @@ export const CHAINS = [
   ['Kernsynthese', [2, 3], 'all+0.1'], ['Leuchtlabor', [2, 15], 'd15+0.1'], ['Staubmühle', [3, 16], 'd16+0.1'], ['Sternstahl', [3, 7], 'fus+0.05'],
   ['Roboterwerk', [2, 7], 'mgr+0.05'], ['Mondkolonie', [7, 9], 'all+0.15'], ['Sonnensegel', [9, 10], 'speed+0.004'], ['Galaktischer Handel', [10, 11], 'all+0.2 cost+0.1'],
   ['Weltensaat', [9, 11], 'rbn+0.03'], ['Lichtweberei', [3, 10], 'all+0.3'], ['Genesis-Projekt', [3, 9], 'res+0.05'], ['Sternenkarte', [16, 11], 'uni+0.05'],
+  ['Essenzdestille', [2, 16], 'ess+0.04'], ['Weltenwerft', [7, 11], 'mat+0.05'], ['Riesenfalle', [3, 11], 'bos+0.05'], ['Gedankenstrom', [15, 10], 'd15+0.1 rcost+0.1'],
 ].map(([name, inp, fx], i) => ({ id: i, name, inp, fx }));
 
 // Maschinenwerkstatt: drei gleiche Maschinen verschmelzen zur nächsten Stufe

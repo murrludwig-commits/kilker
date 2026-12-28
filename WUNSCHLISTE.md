@@ -46,5 +46,15 @@ Status: [ ] offen, [x] fertig
 - [x] 129 Musik, 130 Klickgeräusche, 131 Klänge für große Momente, 132 Beben
 - [x] 145 Farbthemen, 146 einklappbares Menü, 147 weniger Zahlen
 
+## Gesamt-Update
+- [x] Kernlabor: 28 Reaktionen, 10 geheime, Ketten, Spannung, 5 Überladungsstufen, 5 seltene Kernzustände, Entdeckungsbuch, Archiv, Titel
+- [x] Welten: getrennter Fortschritt, je 3 Ressourcen und Weltmaschinen, Riesenmaschine, Weltboss mit eigener Mechanik, 8 Ereignisse, 17 Materialien, Handel, Dimensionstore, 6 geheime Universen
+- [x] Prestige-Baum zusätzlich zur Prestige-Liste, größerer Aufstiegsbaum
+- [x] 18 Universumsrelikte (Nummern 312 bis 329), 4 neue Produktionsketten, 7 neue Erfolgsreihen, 4 neue Geheimnisse
+- [x] Geschichte: AION, Entscheidungen mit Gedächtnis, Enthüllung nach Universum 2, finaler Kampf in 5 Phasen, 3 Enden mit Galerie, Ursprung, spätes Geheimnis
+- [x] Ruhige Zahlenanzeige
+
+Bewusst nicht gebaut: aktive Kernfähigkeiten (ausgeschlossen).
+
 ## Nicht gewünscht
 1, 3, 9–14, 20, 22, 23, 26, 53–59, 65–67, 74, 75, 83, 85, 89, 91, 92, 133–136

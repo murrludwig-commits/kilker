@@ -2,7 +2,7 @@
 export const RARITIES = [ // Name, Farbe, Bonus je Exemplar, Grundmenge, Gewicht
   ['Gewöhnlich', '#b9c4c2', .02, 50, 1000], ['Ungewöhnlich', '#7fd68a', .03, 45, 480], ['Selten', '#5db4ff', .05, 40, 200], ['Episch', '#c084fc', .08, 35, 75], ['Legendär', '#ffb020', .15, 30, 24],
   ['Mythisch', '#ff5d73', .3, 25, 7], ['Transzendent', '#4df0d0', .6, 20, 2], ['Göttlich', '#fff0a0', 1.2, 16, .55], ['Kosmisch', '#8f8bff', 2.5, 12, .14], ['Universal', '#ff8ae2', 5, 10, .035], ['Multiversal', '#f4ffff', 12, 8, .008],
-  ['Geheim', '#ff9a3d', 25, 3, 0], ['Einzigartig', '#ffffff', 99, 1, 0],
+  ['Geheim', '#ff9a3d', 25, 3, 0], ['Einzigartig', '#ffffff', 99, 1, 0], ['Weltenfund', '#7dffc4', 3, 5, 0],
 ].map(([name, color, bonus, cap, w], i) => ({ i, name, color, bonus, cap, w }));
 
 const NAMES = [
@@ -35,8 +35,11 @@ export const RELICS = NAMES.flatMap((list, r) => list.map((name, k) => {
   if (r === 12) v = UNIQUE_V[k];
   return { id, name, r, t, v, fx: `${t}+${v}`, max: r === 12 ? 1 : Math.max(1, Math.round(R.cap * (.7 + ((id * 53) % 13) * .05))), k };
 }));
+// Universumsrelikte: angehängt, damit die Nummern der ersten 312 unverändert bleiben. Drei je Welt, nur von Weltbossen
+[['Laterne des Ersten Morgens', 'Brennglas der Schöpferin', 'Splitter der Ursonne'], ['Träne der Frostkönigin', 'Schlittschuh des Mondes', 'Atem im Eisblock'], ['Hammer des Magmaherrn', 'Glühende Feder', 'Drachenzahn aus Obsidian'], ['Verstummte Glocke', 'Taktstock der Sphären', 'Letzte Note'], ['Zeiger ohne Uhr', 'Sandkorn der Äonen', 'Gestern im Glas'], ['Schatten eines Schattens', 'Maske der Eklipse', 'Schwarzes Licht']]
+  .forEach((l, u) => l.forEach((name, k) => { const id = n++, t = ['mat', 'all', 'bos'][k], v = [.3, 2 + u, .25][k]; RELICS.push({ id, name, r: 13, t, v, fx: `${t}+${v}`, max: 5, k: u * 3 + k, u: u + 1 }); }));
 export const BY_RARITY = RARITIES.map((_, r) => RELICS.filter(x => x.r === r));
-export const SET_FX = ['all*3', 'click*20', 'd15*4', 'res*2', 'all*25', 'cost*100', 'prm*20', 'uni*2', 'all*1e3', 'speed*1.2', 'all*1e6', 'luck*1.5', 'all*1e9'].map(s => s.replace(/1e(\d+)/, (_, e) => String(10 ** e)));
+export const SET_FX = ['all*3', 'click*20', 'd15*4', 'res*2', 'all*25', 'cost*100', 'prm*20', 'uni*2', 'all*1e3', 'speed*1.2', 'all*1e6', 'luck*1.5', 'all*1e9', 'mat*5'].map(s => s.replace(/1e(\d+)/, (_, e) => String(10 ** e)));
 export const CHESTS = [
   { id: 0, name: 'Urenergie-Ziehung', text: 'Bezahlt mit Urenergie', top: 6, luck: 1 },
   { id: 1, name: 'Staub-Ziehung', text: 'Bezahlt mit Reliktstaub', top: 8, luck: 1.8 },

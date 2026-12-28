@@ -3,12 +3,15 @@ import { D, ladd, fmt, fmtL } from './num.js';
 import { apply, parse, value, ADD } from './data/effects.js';
 import * as DP from './data/departments.js';
 import { CHAINS, MACHINES, M_VAL, RECIPES, ABILITIES, WEATHER } from './data/upgrades.js';
-import { RESEARCH, R_NODES, researchCost, rebirthNodes, LANES, LINKS, GILD_COST, prestigeRow, ASC_TREE, RETIRED } from './data/trees.js';
+import { RESEARCH, R_NODES, researchCost, rebirthNodes, LANES, LINKS, GILD_COST, prestigeRow, ASC_TREE, PR_TREE, RETIRED } from './data/trees.js';
 import { universe, UM_COST, UM_BASE, UM_GROW, techCost } from './data/universes.js';
 import { RELICS, RARITIES, BY_RARITY, SET_FX, CHESTS } from './data/relics.js';
 import * as SK from './data/skills.js';
 import { ACHS } from './data/goals.js';
 import { freshX, TRIALS } from './data/extras.js';
+import { freshK } from './data/kern.js';
+import { freshM } from './data/multi.js';
+import { freshSt } from './data/story.js';
 const { DEPTS, AREAS, ORDER, ord } = DP;
 const L2 = Math.log10(2), Z = () => new D(0, 0), arr = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 const newSeed = () => 1 + Math.floor(Math.random() * 1e6);
@@ -25,10 +28,10 @@ export function fresh() {
     rt: {}, rg: {}, rtp: 0, lo: [null, null, null], fav: -1, mem: '', tg: { aon: 0, slow: 0 }, golden: 0, rec: 0, rel: {}, dr: [0, 0, 0], pity: 0,
     rb: 0, rbt: 0, pr: 0, asc: 0, ap: 0, u: 1,
     uc: {}, ut: {}, um: {}, tech: {}, mech: {}, ch: { done: {}, act: null },
-    mc: arr(10, () => ({})), mb: arr(10, () => 0), rc: {}, chn: arr(12, () => ({ on: 0, b: 0, p: 0 })),
+    mc: arr(10, () => ({})), mb: arr(10, () => 0), rc: {}, chn: arr(16, () => ({ on: 0, b: 0, p: 0 })),
     auto: {}, msn: { n: 0 }, ach: {}, sec: {}, ab: {}, buffs: [],
     ct: { click: 0, buy: 0, up: 0, draw: 0, com: 0, chain: 0, rs: 0, fuse: 0, evo: 0, rb: 0, pr: 0, ch: 0, unl: 1, orb: 0, eks: 0, run: 0 }, runClicks: 0, runT: 0, prT: 0,
-    rbs: 0, x: freshX(),
+    rbs: 0, x: freshX(), k: freshK(), m: freshM(), st: freshSt(), pb: {}, pk: 0,
     best: 0, life: Z(), hist: [],
     set: { num: 'suffix', q: 2, amt: 1, custom: 25, confirm: 1, float: 1, cloud: 1, snd: 1 },
   };
@@ -42,6 +45,7 @@ export const setState = s => { S = s;
   for (const k of ['pt', 'pp', 'law', 'offer', 'reroll', 'laws', 'up', 'cb', 'rbf', 'seeds']) delete S[k]; // ersetzte Systeme
   for (const d of DEPTS) if (d.gone) { S.unl[d.id] = 0; if (d.id === 8 && !S.res[8].zero) S.res[7] = S.res[7].add(S.res[8]); S.res[d.id] = Z(); S.tot[d.id] = Z(); S.mgr[d.id] = null; delete S.auto['b' + d.id]; } // aus 26 Abteilungen wurden neun Bereiche
   if (S.set.amt === 'ms') S.set.amt = 'max';
+  S.pk = prPoints(); // Prestigepunkte ergeben sich aus den Prestiges, so bekommen auch ältere Stände ihre
   S.rbt = Math.max(S.rbt, S.rb, S.rbs); if (!sp.zero) S.rb = Math.min(1e300, S.rb + Math.floor(sp.num()));
   S.msn = { n: S.msn?.n || 0 }; for (let i = 0; i < 7; i++) if (S.ach['msn' + i]) { delete S.ach['msn' + i]; S.ach['orb' + i] = 1; } // Missionen gibt es nicht mehr, ihr verdienter Bonus bleibt
   dirty(); recalc(); };
@@ -81,13 +85,14 @@ function buildStatic() {
   if (!R.noUp) add('Skilltree', b => { S.sk.l.forEach((lv, k) => { if (lv) for (const n of skRing(k)) if (lv[n.i] && n.fx) apply(b, n.fx, lv[n.i]); }); });
   add('Rekordtiefe', b => { b.all = .0414 * S.deep; });
   add('Forschung', b => { for (const id in S.rs) apply(b, R_NODES[id].fx, S.rs[id]); });
-  if (!R.noRelic) add('Relikte', b => { for (const id in S.rel) apply(b, RELICS[id].fx, S.rel[id]); for (let r = 0; r < 13; r++) if (setDone(r)) apply(b, SET_FX[r], 1); });
+  if (!R.noRelic) add('Relikte', b => { for (const id in S.rel) apply(b, RELICS[id].fx, S.rel[id]); for (let r = 0; r < 14; r++) if (setDone(r)) apply(b, SET_FX[r], 1); });
   add('Wiedergeburtsbaum', b => {
     for (const n of rebirthNodes(S.pr)) apply(b, n.fx, (S.rt[n.id] || 0) * (S.rg[n.id] ? 2 : 1));
     for (const l of LINKS) if (linkOn(l)) apply(b, l.fx, 1);
     for (const l of LANES) if (laneDone(l.i)) apply(b, l.fx, 1);
   });
   add('Prestige-Liste', b => { for (let n = 1; n <= S.pr; n++) apply(b, prestigeRow(n).fx, 1); });
+  add('Prestige-Baum', b => { for (const n of PR_TREE) apply(b, n.fx, S.pb[n.id]); });
   add('Aufstiegsbaum', b => { for (const n of ASC_TREE) apply(b, n.fx, S.at[n.id]); });
   for (const f of X.stat) f(add, R);
   add('Frühere Missionen', b => { b.all = Math.log10(1 + .02 * S.msn.n); });
@@ -121,14 +126,14 @@ export const DAMP = { tE: 2, aE: .67, tR: 1, aR: .62 };
 const damp = (x, t, a) => (x > t ? t * (x / t) ** a : x);
 export let dampL = 0;
 const M_SCALE = { luck: .12, off: .12, res: .4, d7: .6, d8: .6, d16: .6 };
-const FULL = ['Universen', 'Herausforderungen', 'Prestige-Liste', 'Aufstiegsbaum'];
+const FULL = ['Universen', 'Herausforderungen', 'Prestige-Liste', 'Prestige-Baum', 'Aufstiegsbaum'];
 let dyn = [], UNI = 0;
 export function recalc() {
   if (isDirty) buildStatic();
   B = { ...stat }; dyn = [];
   const R = rule(), add = (name, fx, l = 1, k = 1) => { const b = {}; apply(b, fx, l, k); for (const x in b) B[x] = (B[x] || 0) + b[x]; dyn.push([name, b]); };
   add('Kosmisches Wetter', weather()[1]);
-  for (const b of S.buffs) add(b.name, b.fx);
+  for (const b of S.buffs) add(b.name, b.fx, b.l || 1);
   for (const f of X.dyn) f(add, (name, b) => { for (const k in b) B[k] = (B[k] || 0) + b[k]; dyn.push([name, b]); });
   if (S.golden) add('Goldener Durchlauf', 'all*3 res*3 click*3');
   if (has('atem')) { const v = Math.log10(1 + .5 * Math.min(120, S.runT / 60)); B.all = g('all') + v; dyn.push(['Langer Atem', { all: v }]); }
@@ -323,8 +328,9 @@ export function buyRs(id) {
   return true;
 }
 
+export const prPoints = () => Math.max(0, S.pr * (S.pr + 1) / 2 - PR_TREE.reduce((a, n) => { for (let i = 0; i < (S.pb[n.id] || 0); i++) a += Math.ceil(n.cost * n.inc ** i); return a; }, 0));
 // ───────── Fertigkeitsbäume
-export const TREES = { get rt() { return [rebirthNodes(S.pr), 'rb']; }, at: [ASC_TREE, 'ap'] };
+export const TREES = { get rt() { return [rebirthNodes(S.pr), 'rb']; }, at: [ASC_TREE, 'ap'], pb: [PR_TREE, 'pk'] };
 export const nodeShown = n => (!n.hid || n.hid.every(x => S.rt[x])); // verborgene Felder zeigen sich erst mit den richtigen Nachbarn
 export function nodeState(tree, n) {
   const l = S[tree][n.id] || 0, open = (!n.req.length || n.req.some(r => S[tree][r])) && !(n.alt && S[tree][n.alt]) && nodeShown(n), full = n.max && l >= n.max;
@@ -533,9 +539,9 @@ function tickMech(dt) {
 }
 
 // ───────── Herausforderungen
-export const chOpen = u => u < S.u || S.ct.pr >= 3;
-export const chGoal = (u, i) => (u === 0 ? 24 + 5 * i + 22 * (S.x.tr[i] || 0) : [30, 45, 38][i] + (u - 1) * 45);
-export function startCh(u, i) { if (u && !chOpen(u) || u > S.u || S.ch.done[u + '-' + i]) return; resetRun(); S.ch.act = { u, i }; dirty(); recalc(); }
+export const chOpen = u => u < S.u || S.m.sec.includes(u) || S.ct.pr >= 3;
+export const chGoal = (u, i) => (u === 0 ? 24 + 5 * i + 22 * (S.x.tr[i] || 0) : [30, 45, 38][i] + ((u > 100 ? u - 98 : u) - 1) * 45);
+export function startCh(u, i) { if (u && !chOpen(u) || u > S.u && !S.m.sec.includes(u) || S.ch.done[u + '-' + i]) return; resetRun(); S.ch.act = { u, i }; dirty(); recalc(); }
 export function stopCh() { if (!S.ch.act) return; S.ch.act = null; resetRun(); dirty(); recalc(); }
 
 // ───────── Automatisierung: [id, Name, Text, Kosten in Maschinenteilen (log10), Einstellwerte]
@@ -589,7 +595,7 @@ export function runAutos(off = false, all = false) {
   if (go('relic')) for (const c of [0, 1]) if (chestOpen(c)) { const k = Math.min(100, maxBuy(CH[c][0], CH[c][1], S.dr[c], chestCur(c).log10() + Math.log10(sh('relic') * .2))); if (k > 0) draw(c, k); }
   if (go('ab') && !off) for (const a of ABILITIES) useAbility(a.id);
   if (off || all) return;
-  if (autoOn('rb') && has('autorb') && rbGain() >= autoRbNeed()) rebirth(true);
+  if (autoOn('rb') && has('autorb') && S.runT >= 20 && rbGain() >= autoRbNeed()) rebirth(true); // kurze Mindestdauer, sonst schaukelt es sich im Sekundentakt hoch
   if (autoOn('pr') && has('autopr') && S.prT > autoCfg('pr') && canPrestige() && !canAscend()) prestige();
 }
 
@@ -621,7 +627,7 @@ export function catchComet() {
 }
 
 // ───────── Erfolge
-export const metric = k => ({ E: S.best, rel: relDistinct(), asc: S.asc, uni: S.u, sec: Object.keys(S.sec).length, hours: S.t / 3600 }[k] ?? S.ct[k] ?? 0);
+export const metric = k => ({ E: S.best, rel: relDistinct(), asc: S.asc, uni: S.u, sec: Object.keys(S.sec).length, hours: S.t / 3600, react: S.k.n, kinds: Object.keys(S.k.got).length, over: S.k.on, explore: Object.values(S.m.w).reduce((a, w) => a + w.lv, 0), mats: S.m.mats.reduce((a, b) => a + b, 0), secuni: S.m.sec.filter(u => u < 107).length, ends: Object.keys(S.st.ends).length }[k] ?? S.ct[k] ?? 0);
 function checkAch() {
   for (const a of ACHS) if (!S.ach[a.id] && metric(a.key) >= a.v) { S.ach[a.id] = 1; dirty(); emit('ach', a); }
   if (S.ct.ch >= 9) unique(5);
@@ -664,7 +670,7 @@ export function rebirth(auto = false) {
   return true;
 }
 // Anforderungen (log10 Urenergie), mit tests/casual.mjs (CAL=1) kalibriert
-const PR_REQ = [[18, 65, 77, 87, 100, 110, 131], [93, 111, 121, 129, 147, 159, 176, 195], [111, 131, 143, 153, 167, 179, 197, 229, 249]];
+const PR_REQ = [[33, 68, 81, 92, 106, 117, 139], [98, 123, 133, 144, 159, 167, 185, 204], [112, 136, 148, 161, 173, 183, 198, 218, 238]];
 // Kosmische Geduld: Anforderungen sinken mit der Zeit im aktuellen Prestige-Durchlauf, damit niemand feststeckt
 // Nach dem ersten Aufstieg beginnt jede Anforderung 20 % höher und sinkt in der ersten Stunde ab, so bleibt das Tempo auch bei starken Boni gleichmäßig
 export const patience = () => (1 - Math.min(.3, Math.max(0, S.prT / 3600 - 2) * .015)) * (1 + (S.asc ? .2 * Math.exp(-S.prT / 1800) : 0));
@@ -672,7 +678,7 @@ const reqBase = n => {
   const t = PR_REQ[S.asc];
   if (t) return n < t.length ? t[n] : t[t.length - 1] + (n - t.length + 1) * 9;
   const u = S.u, a = S.asc - 3 * (u - 1);
-  return 1.06 * (10 + 62 * u + 12 * (u - 2) * (u - 3) + (12 + u) * a + (n ? 18 + 6 * u + (n - 1) * (8 + u) : 0));
+  return 1.09 * (10 + 62 * u + 12 * (u - 2) * (u - 3) + (12 + u) * a + (n ? 18 + 6 * u + (n - 1) * (8 + u) : 0));
 };
 export const prReq = (n = S.pr) => reqBase(n) * patience() * (1 - Math.min(.3, g('prl')));
 export const rbEver = () => Math.max(S.rb, S.rbt); // in diesem Prestige erhalten, auch schon ausgegebene
@@ -696,7 +702,7 @@ export function prestige() {
   if (!canPrestige()) return false;
   emit('before', 'prestige');
   for (const f of X.reset) f('pr');
-  S.pr++; S.ct.pr++; dirty(); recalc(); // die neue Zeile der Liste gilt schon für dieses Prestige
+  S.pr++; S.pk += S.pr; S.ct.pr++; dirty(); recalc(); // die neue Zeile der Liste gilt schon für dieses Prestige
   resetPrestige(); settle();
   if (S.ct.pr >= 1) unique(0); if (S.ct.pr >= 6) unique(1);
   for (const f of X.after) f('pr'); emit('prestige', { n: S.pr });
@@ -711,7 +717,7 @@ export function ascend() {
   if (!canAscend()) return false;
   emit('before', 'ascend');
   const p = apGain(); for (const f of X.reset) f('asc'); S.x.vis = 0;
-  resetPrestige(); S.asc++; S.ap += p; S.pr = 0; S.mb = arr(10, () => 0);
+  resetPrestige(); S.asc++; S.ap += p; S.pr = 0; S.pb = {}; S.pk = 0; S.mb = arr(10, () => 0);
   unique(2);
   const known = Object.keys(S.sec).filter(k => k < 12); if (known.length) giveRelic(BY_RARITY[11][known[S.asc % known.length]].id);
   const next = S.asc >= 3 * S.u;
@@ -768,7 +774,7 @@ export function tick(dt, off = false) {
     const n = ac * dt;
     gain(1, D.log(clickL + Math.log10(n * eff * (1 + critC() * (critX() - 1))))); clickAcc += n; S.ct.click += Math.floor(clickAcc); clickAcc %= 1;
   }
-  if (uniOpen() && (!off || autoOn('uni'))) { tickMech(dt); for (let u = 1; u <= S.u; u++) gainUc(u, D.log(ucRate(u) + lt)); }
+  if (uniOpen() && (!off || autoOn('uni'))) { tickMech(dt); for (let u = 1; u <= S.u; u++) gainUc(u, D.log(ucRate(u) + lt)); for (const u of S.m.sec) gainUc(u, D.log(ucRate(u) + lt)); }
   tickChains(dt, off); for (const f of X.tick) f(dt, off);
   if (S.ch.act && L() >= chGoal(S.ch.act.u, S.ch.act.i)) {
     const { u, i } = S.ch.act; if (u) S.ch.done[u + '-' + i] = 1; else S.x.tr[i] = (S.x.tr[i] || 0) + 1; S.ct.ch++; S.ch.act = null; dirty(); emit('challenge', { u, i });

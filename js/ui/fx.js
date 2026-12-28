@@ -37,6 +37,10 @@ function mandala(n) { // Prestige n: Ecken, Farbe und Zahl der Ebenen hängen vo
     P.slice(0, 60 + n * 14).forEach((p, i) => { const k = v ? .05 + v * v * 2.2 * p.s : p.r * (1 - u ** 3), a = p.a + u * 1.5; x.globalAlpha = v ? 1 - v : u; x.fillStyle = `hsl(${hue + i % 80} 95% 76%)`; x.beginPath(); x.arc(Math.cos(a) * k * M, Math.sin(a) * k * M, p.w * 1.7, 0, TAU); x.fill(); });
   };
 }
+const portal = n => (x, u, v, M, P) => { // Weltenreise: Ringe öffnen sich, dahinter liegt die neue Welt
+  const h = n * 67 % 360, k = v ? 1 + v * v * 6 : ease(u); for (let i = 0; i < 9; i++) { x.globalAlpha = (v ? 1 - v : u) * .9; x.strokeStyle = `hsl(${h + i * 13} 95% ${72 - i * 4}%)`; x.lineWidth = 9 - i * .7; x.beginPath(); for (let a = 0; a <= 60; a++) { const w = a / 60 * TAU, q = M * (.1 + i * .045) * k * (1 + Math.sin(w * (3 + i % 4) + u * 8 * (i % 2 ? 1 : -1)) * .07); x.lineTo(Math.cos(w) * q, Math.sin(w) * q * 1.15); } x.stroke(); }
+  P.slice(0, 120).forEach((p, i) => { const q = (v ? p.r * v * 1.6 : p.r * (1 - u * .8)) * M, w = p.a + u * 5; x.globalAlpha = v ? 1 - v : u; x.fillStyle = `hsl(${h + i} 90% 76%)`; x.beginPath(); x.arc(Math.cos(w) * q, Math.sin(w) * q, p.w * 1.6, 0, TAU); x.fill(); });
+};
 function film(x, s, M, P, hues) { // s: Sekunden seit Beginn. Sterne ziehen sich zusammen, der Raum faltet sich, Stille, dann ein neues Universum
   const a = Math.min(1, s / 2.2), fold = Math.min(1, Math.max(0, (s - 1.8) / 1.7)), bang = Math.max(0, s - 4.1);
   if (!bang) {
@@ -51,9 +55,9 @@ function film(x, s, M, P, hues) { // s: Sekunden seit Beginn. Sterne ziehen sich
 export function sequence(kind, colors, action, text, n = 0) { // action läuft im hellsten Moment
   if (still() || document.hidden) { action(); return; }
   if (busy) return; busy = true;
-  const asc = kind === 'ascend', ms = asc ? 7600 : kind === 'prestige' ? 2600 + Math.min(1400, n * 120) : 1900, mid = asc ? 4100 : ms * .55, box = $('#fx'); box.hidden = false; box.className = 'seq ' + kind; box.innerHTML = `<canvas></canvas><div class="white"></div><div class="say"></div>${asc ? '<button class="btn skip">Überspringen</button>' : ''}`;
+  const asc = kind === 'ascend', ms = asc ? 7600 : kind === 'prestige' ? 2600 + Math.min(1400, n * 120) : kind === 'portal' ? 1500 : 1900, mid = asc ? 4100 : ms * .55, box = $('#fx'); box.hidden = false; box.className = 'seq ' + kind; box.innerHTML = `<canvas></canvas><div class="white"></div><div class="say"></div>${asc ? '<button class="btn skip">Überspringen</button>' : ''}`;
   const cv = box.firstChild, x = cv.getContext('2d'), d = Math.min(1.5, devicePixelRatio || 1), W = innerWidth, H = innerHeight, M = Math.hypot(W, H) / 2; cv.width = W * d; cv.height = H * d; x.lineCap = 'round';
-  const P = Array.from({ length: asc ? 420 : 200 }, () => ({ a: Math.random() * TAU, r: .15 + Math.random() * 1.1, w: .7 + Math.random() * 2.4, s: .5 + Math.random() })), f = kind === 'rebirth' ? REB[turnNo++ % 8].f : mandala(n), white = box.querySelector('.white'), hues = [200 + n * 40, 30 + n * 70];
+  const P = Array.from({ length: asc ? 420 : 200 }, () => ({ a: Math.random() * TAU, r: .15 + Math.random() * 1.1, w: .7 + Math.random() * 2.4, s: .5 + Math.random() })), f = kind === 'portal' ? portal(n) : kind === 'rebirth' ? REB[turnNo++ % 8].f : mandala(n), white = box.querySelector('.white'), hues = [200 + n * 40, 30 + n * 70];
   let did = false, t0 = performance.now(); const go = () => { if (did) return; did = true; action(); const s = box.querySelector('.say'), [h, p] = text(); s.innerHTML = `<b>${esc(h)}</b><span>${esc(p)}</span>`; s.classList.add('go'); };
   const end = () => { go(); box.hidden = true; box.innerHTML = ''; busy = false; clearTimeout(t1); clearTimeout(t2); }, t1 = setTimeout(go, mid), t2 = setTimeout(end, ms + 700);
   const sk = box.querySelector('.skip'); if (sk) sk.onclick = end;
